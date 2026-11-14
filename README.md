@@ -4,7 +4,8 @@ A touchscreen and local web interface for a Heltec Meshtastic radio, built on
 an ESP32-S3 CYD. Read messages, check radio and battery status, browse nodes,
 and use offline maps without depending on internet access.
 
-**Current firmware: v0.1.112.** The CYD runs this firmware; the Heltec runs
+**Current firmware: v0.1.112.** See the [November 14 device check](docs/DEVICE_STATUS_2026-11-14.md)
+for the running build and verification limits. The CYD runs this firmware; the Heltec runs
 Meshtastic and handles the LoRa radio connection.
 
 Both interfaces use a blue theme with bundled Material Symbols Rounded icons,
@@ -13,19 +14,11 @@ categories and one editor at a time; Health and SD storage keep detailed
 readings under expandable topics. CYD label/value readouts use light blue
 labels and white measurements. See the [web UI and display guide](docs/WEB_UI.md).
 
-Battery voltage is measured through an external ADS1115 and a 10k/10k divider.
-Only A0 is used for battery sensing; unused A1/A2/A3 are grounded.
-Percentage is a rough voltage estimate; no fuel gauge or charging detection is
-used. The ATGM336H supplies NMEA positions at 9600 baud. See the
-[battery wiring](docs/BATTERY_STATS.md) and [installation checklist](docs/HARDWARE_UPGRADE.md).
-
-## Beginner wiring guide
-
-Follow the [step-by-step beginner wiring guide](docs/WIRING.md) for exact
-wire connections, battery-divider assembly, meter checks and troubleshooting
-for the build
-without DHT22/AM2302, a light sensor, or boosted-5V rail monitoring.
-ATGM336H and ADS1115 are the current GPS and battery-sensing hardware.
+Battery voltage and estimated state of charge come from a MAX17048 fuel gauge.
+The DWEII USB-C charger/5V boost module replaces TP4056 and MT3608; its K
+button controls the 5V output. Charging status and runtime remain unknown.
+The ATGM336H supplies NMEA positions at 9600 baud. See the
+[MAX17048 guide](docs/BATTERY_STATS.md) and [current wiring](docs/WIRING.md).
 
 ## Pin mapping — quick reference
 
@@ -39,9 +32,9 @@ All modules share a common ground; UART and I²C signals use 3.3 V logic.
 | **GPIO21 — TX** | **Heltec GPIO38 — RX** | CYD → Heltec, 115200 baud |
 | **GPIO3 — GPS RX** | **GPS TX** | GPS → CYD, 9600 baud; positions can be shared over the existing Heltec link |
 | **GPIO2** | Leave disconnected | GPS is receive-only; no outside sensor installed |
-| **GPIO16 - SDA** | ADS1115 SDA and built-in touch/codec | Shared I2C bus; ADS1115 address 0x48 |
-| **GPIO15 — SCL** | ADS1115 SCL; built-in touch/codec | Shared I²C clock |
-| **3V3** | ADS1115 VDD | ADC supply and 3.3 V I2C pullups |
+| **GPIO16 - SDA** | MAX17048 SDA and built-in touch/codec | Shared I2C bus; MAX17048 address 0x36 |
+| **GPIO15 — SCL** | MAX17048 SCL; built-in touch/codec | Shared I²C clock |
+| **3V3** | Supported MAX breakout logic VIN only | 3.3 V I2C pullups; battery input stays on cell |
 | **GND** | Heltec GND, GPS GND and power ground | Common ground |
 | **5V** | Boost converter output to CYD/Heltec | GPS VCC must match its breakout input rating |
 
@@ -85,7 +78,7 @@ describe internal board wiring. See [notification audio](docs/AUDIO.md).
   zooms 10–14, feet/miles scales and coarser fallback when detail is missing.
 - **Map navigation:** drag to explore, pause/follow the device, recenter and
   inspect actual coverage around the touchscreen map center.
-- **Battery monitoring:** ADS1115 cell voltage and approximate percentage; no charging detection or runtime estimate. See [battery monitoring](docs/BATTERY_STATS.md).
+- **Battery monitoring:** MAX17048 cell voltage and ModelGauge percentage; no charging detection or runtime estimate. See [battery monitoring](docs/BATTERY_STATS.md).
 - **Local storage:** chat/event logs, position history, saved location and a
   cached map image on FAT32 MicroSD. Supports normal MBR cards and validated
   GPT FAT32 partitions. See [replacement-card verification](docs/SD_REPLACEMENT.md).
@@ -106,9 +99,9 @@ The current build uses:
 | [LCDWiki 2.8-inch ESP32-S3 display / CYD](https://www.lcdwiki.com/2.8inch_ESP32-S3_Display) | Touchscreen, web interface and SD storage |
 | Heltec V3.2 running Meshtastic | LoRa radio |
 | ATGM336H GPS breakout and antenna | NMEA location input to CYD |
-| ADS1115 breakout, two 10k 1% divider resistors and filter/decoupling capacitors | Battery voltage monitoring |
+| MAX17048 fuel-gauge breakout | Battery voltage monitoring |
 | Single-cell rechargeable battery, 2500 mAh 18650 in this build | Portable power |
-| TP4056 charger and MT3608 5V boost converter | Charging and boosted supply |
+| DWEII USB-C charger / 5V 2A boost module | Charging and boosted supply |
 | FAT32 MicroSD card, optional | Offline maps and persistent logs |
 
 The verified CYD has 16 MiB flash and 8 MiB PSRAM. Pin assignments below are
@@ -116,8 +109,14 @@ specific to this hardware. GPIO numbers are not physical header positions.
 
 ## Enclosure
 
-The V4 print set predates the current GPS/ADC hardware. Its mounting envelopes
-are historical; check the [ATGM336H/ADS1115 adapters](docs/ENCLOSURE_SENSORS.md)
+The latest mechanical prototype is [V6 slim](docs/ENCLOSURE_V6_SLIM.md):
+112 × 108 × 32 mm, with a physically rotated CYD, internal screenless Heltec,
+single 18650 holder and compact USB-C power board. Its auxiliary board mount
+still uses the earlier ADS1115 envelope; MAX17048 fit needs measurement.
+Firmware remains portrait. Earlier print sets below remain available.
+
+The V4 print set predates the current GPS hardware. Its mounting envelopes
+are historical; check the [historical sensor adapters](docs/ENCLOSURE_SENSORS.md)
 and verify fit before printing.
 
 [V4 OpenSCAD enclosure](hardware/enclosure/enclosure_v4.scad) uses measured component envelopes,
@@ -128,7 +127,7 @@ See the [V4 enclosure guide](docs/ENCLOSURE_V4.md) for previews, exports and
 assembly. Print the fit coupon and verify connector/mount offsets before a full
 case. The [V3 prototype](docs/ENCLOSURE.md) remains available separately.
 
-Latest fit revisions (earlier STL iterations are retained for reference):
+V4 fit revisions (earlier STL iterations are retained for reference):
 
 Enclosure sources, printable files and fit coupons are grouped under
 [`hardware/enclosure/`](hardware/enclosure/README.md).
@@ -181,13 +180,17 @@ All boards share a common ground.
 
 ### Power and battery monitoring
 
-The documented power path is battery → charger output → 5V boost converter.
-The boosted rail supplies the Heltec `5V`, CYD `5V` and the GPS breakout only if its input rating permits 5 V. The CYD USB port does not charge this project's battery; charging uses
-the separate charger connection.
+The battery connects to the DWEII charging/boost module, whose 5V output powers
+the CYD and Heltec. K single press enables output; two consecutive short
+presses disable it. The listing specifies automatic output shutdown below
+50mA continuous load. Its USB-C input charges the cell; the CYD USB port does
+not charge this battery.
 
-Battery sensing uses an external ADS1115 at 0x48 and a 10k/10k divider on A0.
-[Wiring and power-off checks](docs/BATTERY_STATS.md) require no CYD modifications.
-Keep the CYD battery socket empty while using the external charger.
+The MAX17048 monitors the cell side without an ADC divider. Its battery input
+must not connect to 5V or regulated CYD 3V3. Exact logic-power and ground wiring
+depends on the breakout and charger protection topology; verify I2C cannot
+backfeed the CYD with K off. Follow [battery checks](docs/BATTERY_STATS.md).
+Keep the CYD battery socket empty.
 
 ### CYD ↔ Heltec serial
 
@@ -202,7 +205,7 @@ In the Meshtastic serial module, set **Enabled**, **PROTO / Protobuf** mode,
 
 ### Unused sensor connections
 
-Leave GPIO2 disconnected and ground ADS1115 A1/A2/A3. No outside sensor,
+Leave GPIO2 disconnected. ADS1115 is no longer used. No outside sensor,
 light sensor or 5V monitoring divider is installed. Disable absent outside-sensor
 polling with `AM2302_DATA_PIN=-1` in the local configuration; see the
 [core wiring guide](docs/WIRING.md).

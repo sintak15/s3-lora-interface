@@ -1,4 +1,8 @@
-# ATGM336H and ADS1115 installation checklist
+# Historical ATGM336H and ADS1115 installation checklist
+
+This checklist describes the earlier ADS1115 hardware and optional expanded
+sensors. The current build uses MAX17048 and the DWEII charger/boost board;
+follow [current wiring](WIRING.md) and [battery monitoring](BATTERY_STATS.md).
 
 Software preparation is complete; physical behavior is NOT yet bench verified.
 No automatic flash or Heltec configuration changes have been performed.

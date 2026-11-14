@@ -69,8 +69,10 @@ queue-result matching, retry cadence, timer wrap, UTC timestamps, units and
 preservation of unrelated Heltec position settings.
 Display formatting checks cover separate label/value colors, multiple readings
 on a line, MAC/time colons, literal hash characters and bounded output.
-ADC checks cover ADS1115 register configuration, signed/clipped conversion
-rejection, divider scaling and invalid cell-voltage rejection. ATGM336H checks
+MAX17048 checks cover VCELL conversion, ModelGauge SOC clamping/rounding and
+signed CRATE conversion. Retained legacy ADC checks cover ADS1115 register
+configuration, signed/clipped conversion rejection and divider scaling; these
+do not imply an ADS1115 is installed. Cell-voltage checks reject invalid readings. ATGM336H checks
 verify u-blox configuration commands cannot be queued. Voltage-variation checks cover known sample statistics,
 window resets and steps across record boundaries. Web checks cover single
 retention requests, explicit save failures and uncertain connection-loss outcomes.

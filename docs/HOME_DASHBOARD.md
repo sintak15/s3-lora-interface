@@ -12,12 +12,12 @@ does not receive a separate accent treatment.
 
 Radio state is a short label (Waiting, Connected, Quiet or No response) with a
 separate last-heard age. Battery percentage has a small charge-level bar and a
-separate charging, runtime or low-battery hint. Missing fuel-gauge readings
+separate fuel-gauge or low-battery hint. Missing fuel-gauge readings
 show `--` and hide the bar. The node card counts known nodes and reports GPS
 readiness only for a fresh local fix. Message previews remain bounded with an
-ellipsis, with unread count shown separately when present. Home shows a compact
-runtime once available, or a short estimating/missing-reading hint. The Battery
-detail screen retains the estimate basis and full gauge readings.
+ellipsis, with unread count shown separately when present. The MAX17048 supplies ModelGauge percentage and cell voltage. Charging status
+and runtime remain unavailable. The Battery detail screen shows gauge readings
+and measurement availability.
 
 All four cards open their corresponding detail page and support Back to Home.
 The Menu button remains the main launcher; System still contains Health. The

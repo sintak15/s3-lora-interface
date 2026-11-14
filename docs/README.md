@@ -6,15 +6,16 @@ historical.
 
 ## Hardware wiring
 
-- [Beginner wiring: exact connections, battery divider, meter checks and troubleshooting](WIRING.md)
-- [Expanded sensor installation checklist](HARDWARE_UPGRADE.md)
+- [Current core wiring: MAX17048, DWEII power board and ATGM336H](WIRING.md)
+- [Earlier ADS1115 and expanded sensor installation checklist (historical)](HARDWARE_UPGRADE.md)
 
 ## Firmware and operation
 
 - [Build, verification and source layout](BUILD.md)
+- [Device firmware verification — November 14, 2026](DEVICE_STATUS_2026-11-14.md)
 - [Web navigation, rounded icons, blue theme and CYD label/value colors](WEB_UI.md)
 - [Notification boops, pops and audio diagnostics](AUDIO.md)
-- [ADS1115 battery voltage and approximate percentage](BATTERY_STATS.md)
+- [MAX17048 battery voltage, ModelGauge percentage and power wiring](BATTERY_STATS.md)
 - [GPS Config and Adv settings](GPS_CONFIG.md)
 - [CYD GPS sharing and removing the split wire](GPS_SHARING.md)
 - [GPS wiring, diagnostics and USB control](GPS_DIAGNOSTICS.md)
@@ -28,6 +29,8 @@ historical.
 - [Naming, file placement and contribution checks](../CONTRIBUTING.md)
 
 ## Enclosure and printing
+
+- [V6 slim: screenless Heltec, single 18650, compact power board and K-pad button](ENCLOSURE_V6_SLIM.md)
 
 Start with the [enclosure file index](../hardware/enclosure/README.md) for current
 print parts, earlier variants and fit coupons. The

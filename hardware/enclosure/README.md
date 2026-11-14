@@ -4,6 +4,17 @@ All OpenSCAD sources, published STL exports, JSON geometry reports and fit
 coupons live in this folder. Run tool commands from the repository root. Part
 names and geometry are unchanged by the repository reorganization.
 
+## V6 slim: current hardware prototype
+
+[Standalone OpenSCAD source](enclosure_v6_slim.scad) and
+[dimensions, parts and measurement checklist](../../docs/ENCLOSURE_V6_SLIM.md).
+112 × 108 × 32 mm; landscape CYD at the top, solid lower grip, internal Heltec
+with four pins, horizontal single 18650
+holder, 25 × 20 mm USB-C power board, 12 mm K-pad button and ATGM336H.
+The auxiliary mount retains the earlier ADS1115 envelope; current MAX17048
+breakout fit requires measurement.
+Print the fit samples and measure provisional module envelopes before full shells.
+
 ## Sensor revision and existing-case adapters
 
 The [sensor enclosure guide](../../docs/ENCLOSURE_SENSORS.md) contains new direct-mount shells and separate ATGM336H, antenna and ADS1115 retrofit parts for trying the current printed case. Dimensions are provisional; print the small fit parts first.
