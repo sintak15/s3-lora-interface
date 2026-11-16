@@ -22,11 +22,12 @@ published in that sync; later changes are documentation only.
 
 Pinned dependency checks, repository consistency checks, browser regressions,
 verification firmware with compile-time regressions and production compilation
-passed. After reboot, the active pins matched RX21/TX14. At the 65-second
-observation the link remained waiting with zero decoded frames and no radio
-response. Firmware installation and pin assignment are confirmed; radio
-communication is not. Verify crossed wiring, radio power and the Heltec serial
-configuration before treating the link as working.
+passed. After reboot, the active pins matched RX21/TX14. The initial
+65-second observation showed a waiting link. A later readback confirmed a
+responsive Heltec link: 58 decoded frames, zero decode errors, and the latest
+radio response one second old. Firmware installation, active pin assignments
+and radio communication are confirmed for that observation. This is a short
+functional check, not a long-duration reliability test.
 
 The November 14 check is historical. Raw status, settings, credentials,
 binaries and device network identifiers remain in ignored local directories.
