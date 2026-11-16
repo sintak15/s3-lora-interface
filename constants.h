@@ -6,7 +6,7 @@
 #include "config/device_config.example.h"
 #endif
 
-#define FIRMWARE_VERSION "v0.1.112"
+#define FIRMWARE_VERSION "v0.1.113"
 
 #ifndef DEVICE_NAME
 #define DEVICE_NAME "s3-lora-interface"
@@ -18,9 +18,9 @@
 
 // UART connection from this ESP32-S3 interface board to the Heltec LoRa unit.
 // Cross TX/RX between boards: interface TX -> Heltec RX, interface RX -> Heltec TX.
-// Verified Heltec config: interface GPIO21 TX -> GPIO38 RX; interface GPIO14 RX <- GPIO39 TX.
-#define LORA_RX_PIN 14
-#define LORA_TX_PIN 21
+// Heltec link: interface GPIO14 TX -> GPIO38 RX; interface GPIO21 RX <- GPIO39 TX.
+#define LORA_RX_PIN 21
+#define LORA_TX_PIN 14
 #define LORA_UART_NUM 2
 #define LORA_BAUD 115200
 
@@ -78,29 +78,9 @@
 #define CYD_AUDIO_CODEC_ADDR 0x18
 #endif
 
-// External ADS1115 on the shared I2C bus; A0 senses a 10k/10k divider.
-#ifndef BATTERY_ADS1115_ADDR
-#define BATTERY_ADS1115_ADDR 0x48
-#endif
-#ifndef BATTERY_DIVIDER_TOP_OHMS
-#define BATTERY_DIVIDER_TOP_OHMS 10000UL
-#endif
-#ifndef BATTERY_DIVIDER_BOTTOM_OHMS
-#define BATTERY_DIVIDER_BOTTOM_OHMS 10000UL
-#endif
-#ifndef BATTERY_ADC_SCALE
-#define BATTERY_ADC_SCALE 1.0f
-#endif
-
-// ADS1115 A1: boosted 5V through a separate 10k/10k divider.
-#ifndef BOOST_DIVIDER_TOP_OHMS
-#define BOOST_DIVIDER_TOP_OHMS 10000UL
-#endif
-#ifndef BOOST_DIVIDER_BOTTOM_OHMS
-#define BOOST_DIVIDER_BOTTOM_OHMS 10000UL
-#endif
-#ifndef BOOST_ADC_SCALE
-#define BOOST_ADC_SCALE 1.0f
+// MAX17048 single-cell fuel gauge on the shared 3.3V I2C bus.
+#ifndef BATTERY_MAX17048_ADDR
+#define BATTERY_MAX17048_ADDR 0x36
 #endif
 
 // Built-in MicroSD socket on the LCDWiki 2.8" ESP32-S3 display.

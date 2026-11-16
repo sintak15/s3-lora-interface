@@ -431,12 +431,12 @@ function renderHealth(s){
   ['Outside humidity',s.environmentAvailable?`${s.ambientHumidityPercent}% RH`:'Unavailable'],
   ['Boosted supply',s.boostVoltageAvailable?`${s.boostVoltage} V`:'Unavailable'],
   ['Ambient light',s.ambientLightAvailable?`${s.ambientLightRelativePercent}% relative · ${s.ambientLightVoltage} V`:'Unavailable'],
-  ['Battery alert',s.batteryHealth||'ok'],['Discharge',`${s.batteryDischargePercentHr||0}%/hr`],
+  ['Battery source',s.batterySource||'Unavailable'],['Battery alert',s.batteryHealth||'ok'],['Discharge',`${s.batteryDischargePercentHr||0}%/hr`],
   ['Raw voltage',`${s.rawSenseVoltage||0} V`],['Voltage filter',s.batteryVoltageUnstable?'Settling':'Stable'],
   ['Voltage trend',`${s.batteryTrend||0} mV/min`],['Estimate basis',s.batteryRuntimeBasis||'Not yet available'],
   ['Battery',batteryTrendLabel(s)],['Level change',s.batteryChargeRateValid?`${s.batteryChargeRatePercentHr}%/hour`:'Unavailable']
  ]);
- renderStatGroup('diagNoiseStats',[["Sampled voltage span",`${s.batteryVoltageSpanMv||0} mV`],["Sampled standard deviation",`${s.batteryVoltageStdDevMv||0} mV`],["Largest sampled step",`${s.batteryVoltageLargestStepMv||0} mV`],["Window samples",s.batteryVoltageWindowSamples||0],["ADC invalid reads / attempts",`${s.batteryGaugeReadErrors||0} / ${s.batteryGaugeReadAttempts||0}`],["UART decode / timeout / length errors",`${s.errors||0} / ${s.frameTimeouts||0} / ${s.badLengths||0}`]]);
+ renderStatGroup('diagNoiseStats',[["Sampled voltage span",`${s.batteryVoltageSpanMv||0} mV`],["Sampled standard deviation",`${s.batteryVoltageStdDevMv||0} mV`],["Largest sampled step",`${s.batteryVoltageLargestStepMv||0} mV`],["Window samples",s.batteryVoltageWindowSamples||0],["Fuel gauge invalid reads / attempts",`${s.batteryGaugeReadErrors||0} / ${s.batteryGaugeReadAttempts||0}`],["UART decode / timeout / length errors",`${s.errors||0} / ${s.frameTimeouts||0} / ${s.badLengths||0}`]]);
  if(!batteryCycleBusy)powerLogRotation.checked=s.batteryLogRotationEnabled!==false;
  batteryCycleStatus.textContent=`Continuous recording · ${s.batteryLogRotationEnabled===false?'Unlimited':'48-hour rotation'} · ${Math.floor((s.batteryLogWindowSeconds||0)/3600)}h in current log · ${s.batteryCycleRows||0} rows this boot · ${s.batteryCycleErrors||0} write errors · ${s.batteryCycleBusyDeferrals||0} SD busy delays · ${s.batteryCycleSdUnavailableDeferrals||0} SD unavailable delays · ${s.batteryCycleStatus||''}`;
  renderStatGroup('diagGpsStats',[
@@ -584,7 +584,7 @@ if(currentPage==='map')drawMap(s);
 let batteryCycleBusy=false;
 async function batteryCycleAction(action){if(batteryCycleBusy)return;batteryCycleBusy=true;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),8000);try{const r=await fetch('/battery/cycle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({action}).toString(),signal:controller.signal});batteryCycleStatus.textContent=await r.text();if(!r.ok)batteryCycleStatus.textContent='Action failed: '+batteryCycleStatus.textContent;}catch(e){batteryCycleStatus.textContent='Connection lost; action result unknown. Check status before retrying.';}finally{clearTimeout(timeout);batteryCycleBusy=false;}}
 function batteryTrendLabel(s){return {rising:'+',falling:'-',steady:'=',unavailable:'Unavailable'}[s.batteryGaugeTrend]||'Unavailable';}
-function batteryRuntimeLabel(s){return 'Unavailable (voltage monitor)';}
+function batteryRuntimeLabel(s){return 'Unavailable (not calculated)';}
 function renderFieldStatus(s){
  renderOfflineCoverage(s);
  const state=s.linkHealth||'waiting';

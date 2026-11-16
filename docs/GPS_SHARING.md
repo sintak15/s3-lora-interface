@@ -26,7 +26,7 @@ current enclosure, skip the branch-removal step.
 5. Power off before removing only the branch from **GPS TX to Heltec GPIO5**.
    Keep GPS TX to CYD GPIO3, GPS power and common ground. Leave GPS RX
    and CYD GPIO2 disconnected for the current receive-only ATGM336H.
-   The CYD GPIO14 RX / GPIO21 TX to Heltec GPIO39 TX / GPIO38 RX link stays connected.
+   The CYD GPIO21 RX / GPIO14 TX to Heltec GPIO39 TX / GPIO38 RX link stays connected.
 
 The Heltec pin pair above was read directly from the radio on October 25, 2026.
 Sharing checks its configured serial pins and does not require a fixed pair;

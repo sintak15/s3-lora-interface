@@ -1,4 +1,4 @@
-// Continuous power diagnostics; battery voltage comes from the ADC.
+// Continuous power diagnostics; battery voltage comes from MAX17048.
 // Legacy CSV phase column now identifies automatic recording.
 static const char* batteryCyclePhase() { return "automatic"; }
 
@@ -66,7 +66,7 @@ static bool writeBatteryCycleRow(const char* event) {
   int length = snprintf(row, sizeof(row),
     "%08lx,%08lx,%lu,%s,%s,%u,%u,%04X,%04X,%04X,%u,%04X,%u,%04X,%.3f,%lu,%.3f,%lu,%lu,%ld,%u,%lu,%s,%lu,%lu,%.3f,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%ld,%lu,%lu,%s\n",
     (unsigned long)batteryCycle.session, (unsigned long)batteryCycle.boot, (unsigned long)millis(),
-    event, batteryCyclePhase(), false, false,
+    event, batteryCyclePhase(), localBattery.gaugeSocReliable, localBattery.chargeRateValid,
     localBattery.rawVcell, localBattery.rawGaugeSoc, localBattery.rawCrate,
     statusValid, status, configValid, config, localBattery.gaugeSoc,
     (unsigned long)localBattery.rawPackMv, localBattery.chargeRatePercentHr,
@@ -99,14 +99,6 @@ static bool writeBatteryCycleRow(const char* event) {
     "\nUTC %s | Battery: %s | Variation: %s | Step: %s | Log age: %llu s\n",
     utc, battery, variation, step, (unsigned long long)(batteryCycle.rotationClock.elapsed() / 1000));
   bool readableOk = entryLength > 0 && (size_t)entryLength < sizeof(entry) && readable.print(entry) == (size_t)entryLength;
-  char boost[24], light[48];
-  if (auxiliaryAnalog.boostValid) snprintf(boost, sizeof(boost), "%.3f V", auxiliaryAnalog.boostMv / 1000.0f);
-  else strlcpy(boost, "unavailable", sizeof(boost));
-  if (auxiliaryAnalog.lightValid) snprintf(light, sizeof(light), "%u%% relative, %.3f V",
-      (unsigned)auxiliaryAnalog.lightPercent, auxiliaryAnalog.lightMv / 1000.0f);
-  else strlcpy(light, "unavailable", sizeof(light));
-  int analogLength = snprintf(entry, sizeof(entry), "  Boost A1: %s | Light A2: %s\n", boost, light);
-  readableOk = readableOk && analogLength > 0 && (size_t)analogLength < sizeof(entry) && readable.print(entry) == (size_t)analogLength;
   if (environmentAvailable()) {
     int count = snprintf(entry, sizeof(entry), "  Outside: %.1f C | Humidity: %.1f%% RH\n",
         environmentReading.temperatureTenths / 10.0f, environmentReading.humidityTenths / 10.0f);

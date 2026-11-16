@@ -49,7 +49,7 @@ async function testRendering() {
     environmentAvailable:true, ambientTemperatureC:-10.1, ambientHumidityPercent:65.2,
     boostVoltageAvailable:true, boostVoltage:5.01, ambientLightAvailable:true, ambientLightVoltage:0.825, ambientLightRelativePercent:25,
     linkHealth: 'stale', lastRadioResponseSec: 95,
-    fuelGaugePresent: false, batteryMeasurementAvailable: true, batteryChargingStatus: "charging", batteryRuntimeMinutes: 125,
+    fuelGaugePresent: true, fuelGauge: "MAX17048", batterySource: "MAX17048 ModelGauge", batteryChargeRateValid: true, batteryChargeRatePercentHr: -2.08, batteryMeasurementAvailable: true, batteryChargingStatus: "charging", batteryRuntimeMinutes: 125,
     txHistory: [{ id: 123, destination: attack, text: attack, status: 'failed', error: attack, ageSec: 20, canRetry: true },
                 { id: attack, destination: 'test', text: 'test', status: 'acknowledged', canRetry: true }],
   };
@@ -61,6 +61,13 @@ async function testRendering() {
     assert(!elements[id].innerHTML.includes('<img'), `${id} must escape dynamic HTML`);
   }
   assert(elements.diagBatteryStats.innerHTML.includes('-10.1'));
+  assert(elements.diagBatteryStats.innerHTML.includes('MAX17048 ModelGauge'));
+  assert(elements.diagBatteryStats.innerHTML.includes('-2.08%/hour'));
+  vm.runInContext('renderHealth({batteryMeasurementAvailable:false,batteryChargeRateValid:false})', context);
+  assert(elements.diagStats.innerHTML.includes('Measurement unavailable'));
+  assert(!elements.diagBatteryStats.innerHTML.includes('-2.08%/hour'), 'Missing gauge must clear rate');
+  context.maxStatus = status;
+  vm.runInContext('renderHealth(maxStatus)', context);
   assert(elements.diagBatteryStats.innerHTML.includes('65.2% RH'));
   assert(elements.diagBatteryStats.innerHTML.includes('5.01 V'));
   assert(elements.diagBatteryStats.innerHTML.includes('25% relative'));
@@ -69,7 +76,7 @@ async function testRendering() {
   assert(elements.diagBatteryStats.innerHTML.includes('0 V'), 'Zero rail voltage is a real measurement');
   vm.runInContext('renderHealth({boostVoltageAvailable:false,ambientLightAvailable:false})', context);
   assert(!elements.diagBatteryStats.innerHTML.includes('25% relative'), 'Missing readings must clear old auxiliary values');
-  assert(elements.stats.innerHTML.includes('~'), 'Voltage percentage must be marked as estimated');
+  assert(elements.stats.innerHTML.includes('~'), 'Battery percentage must be marked as estimated');
   assert(!elements.stats.innerHTML.includes('Charger'), 'No charger measurement is installed');
   assert.equal(elements.appTitle.textContent, attack);
   assert.equal(elements.radioHealth.textContent, 'Heltec: stale | last valid response: 95s ago');
@@ -77,7 +84,7 @@ async function testRendering() {
   assert(elements.txHistoryBody.innerHTML.includes('deliveryBadge failed'));
   assert.equal(elements.statusFreshness.textContent, 'Live · updated just now');
   assert.equal((elements.txHistoryBody.innerHTML.match(/retryMessage/g)||[]).length, 1);
-  assert.equal(vm.runInContext('batteryRuntimeLabel({batteryMeasurementAvailable:true,batteryCharging:true})', context), 'Unavailable (voltage monitor)');
+  assert.equal(vm.runInContext('batteryRuntimeLabel({batteryMeasurementAvailable:true,batteryCharging:true})', context), 'Unavailable (not calculated)');
   for (const [direction,label] of [['rising','+'],['falling','-'],['steady','='],['unavailable','Unavailable']]) {
     context.batteryDirection=direction;
     assert.equal(vm.runInContext('batteryTrendLabel({batteryGaugeTrend:batteryDirection})',context),label);

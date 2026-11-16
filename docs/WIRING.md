@@ -1,8 +1,10 @@
 # Current core wiring
 
 The current build uses LCDWiki 2.8-inch ESP32-S3 CYD, Heltec V3.2,
-ATGM336H GPS, MAX17048 fuel gauge and a DWEII USB-C charging/5V boost
-board with K-button power control. TP4056, MT3608 and ADS1115 are replaced.
+ATGM336H GPS, MAX17048 fuel gauge and the photographed 70 x 30 x 15 mm
+USB-C charger/boost carrier. The current pocket includes a toggle-switch slot.
+The earlier DWEII K-button board is an alternative proposal, not a confirmed
+match for this carrier. No ADS1115 or battery divider is used.
 No external temperature/humidity or light sensor is installed.
 
 Disconnect battery and USB before changing connections. GPIO numbers below
@@ -10,8 +12,8 @@ belong to the named board, not physical header positions.
 
 | Connection | Destination |
 | --- | --- |
-| CYD GPIO14 RX | Heltec GPIO39 TX |
-| CYD GPIO21 TX | Heltec GPIO38 RX |
+| CYD GPIO21 RX | Heltec GPIO39 TX |
+| CYD GPIO14 TX | Heltec GPIO38 RX |
 | GPS TX | CYD GPIO3 |
 | GPS RX / CYD GPIO2 | Leave disconnected |
 | Module 5V output | CYD and Heltec 5V inputs |
@@ -25,7 +27,7 @@ GPS supply must match the breakout rating. Set Heltec Serial to PROTO,
 Follow [MAX battery wiring and checks](BATTERY_STATS.md) before connecting the
 gauge: it measures the battery side, with 3.3V-compatible I2C and no divider.
 The exact breakout pinout and charger ground protection must be verified.
-K-off must not backfeed the CYD through I2C. Keep CYD BAT socket empty.
+Power-off must not backfeed the CYD through I2C. Keep CYD BAT socket empty.
 The speaker and MicroSD use built-in CYD connectors.
 
 Set AM2302_DATA_PIN=-1 in local configuration for the absent outside sensor.

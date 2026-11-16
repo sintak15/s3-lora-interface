@@ -1,5 +1,3 @@
-static_assert(BATTERY_DIVIDER_TOP_OHMS > 0 && BATTERY_DIVIDER_BOTTOM_OHMS > 0, "Battery divider resistances must be positive");
-static_assert(BATTERY_ADC_SCALE > 0, "Battery ADC calibration must be positive");
 // Internal implementation module; included once by the main sketch.
 static unsigned long bytesToWholeKb(uint64_t bytes) {
   return (unsigned long)((bytes + 1023ULL) / 1024ULL);
@@ -33,7 +31,7 @@ static void recordMapRenderTiming(uint32_t startedMs, bool drewTiles, bool cache
 static const char* i2cKnownDeviceName(uint8_t addr) {
   switch (addr) {
     case TOUCH_ADDR: return "touch";
-    case BATTERY_ADS1115_ADDR: return "ads1115";
+    case BATTERY_MAX17048_ADDR: return "max17048";
     case CYD_AUDIO_CODEC_ADDR: return "codec";
     default: return nullptr;
   }
@@ -91,7 +89,7 @@ static String buildI2cProbeJson() {
            docsFound ? "answers" : "does not answer",
            swappedFound ? "answers" : "does not answer");
   snprintf(i2cProbeDetails, sizeof(i2cProbeDetails),
-           "%s\n%s\nExpect touch=0x38, codec=0x18, battery ADC=0x48 on the correct map.",
+           "%s\n%s\nExpect touch=0x38, codec=0x18, fuel gauge=0x36 on the correct map.",
            docs, swapped);
 
   String json;
@@ -142,10 +140,10 @@ static void updateBatteryVoltage(uint32_t mv, bool valid, uint32_t now) {
   ++localBattery.sampleCount;
   localBattery.batteryMv = localBattery.filteredPackMv;
   localBattery.lastGaugeMs = now;
-  localBattery.percent = BatteryVoltage::estimatedPercent(localBattery.batteryMv);
+  localBattery.percent = -1;
   localBattery.gaugePercent = localBattery.percent;
   localBattery.gaugeSoc = localBattery.percent;
-  // Require sustained low voltage; percentage is only a rough voltage estimate.
+  // Require sustained low voltage before raising an alert.
   if (localBattery.batteryMv <= 3650) {
     if (!localBattery.lowVoltageSinceMs) localBattery.lowVoltageSinceMs = now;
   } else localBattery.lowVoltageSinceMs = 0;
@@ -154,91 +152,53 @@ static void updateBatteryVoltage(uint32_t mv, bool valid, uint32_t now) {
   } else localBattery.criticalVoltageSinceMs = 0;
   localBattery.batteryLow = localBattery.lowVoltageSinceMs && now - localBattery.lowVoltageSinceMs >= 30000;
   localBattery.batteryCritical = localBattery.criticalVoltageSinceMs && now - localBattery.criticalVoltageSinceMs >= 30000;
-  strlcpy(localBattery.percentSource, "ADS1115 voltage estimate", sizeof(localBattery.percentSource));
-  strlcpy(localBattery.powerState, "Battery: Estimated level", sizeof(localBattery.powerState));
+  strlcpy(localBattery.percentSource, "MAX17048 ModelGauge", sizeof(localBattery.percentSource));
+  strlcpy(localBattery.powerState, "Battery: Fuel gauge", sizeof(localBattery.powerState));
 }
 
-static bool readBatteryAdcRegister(uint8_t reg, uint16_t& value) {
-  Wire.beginTransmission(BATTERY_ADS1115_ADDR);
-  Wire.write(reg);
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom((uint8_t)BATTERY_ADS1115_ADDR, (uint8_t)2) != 2) return false;
-  value = (uint16_t)Wire.read() << 8;
-  value |= (uint8_t)Wire.read();
-  return true;
-}
-
+// Keep absent auxiliary measurements unavailable for API compatibility.
 struct AuxiliaryAnalogStats {
   bool boostValid = false, lightValid = false;
   uint32_t boostMv = 0, lightMv = 0, errors = 0;
   uint8_t lightPercent = 0;
 };
 static AuxiliaryAnalogStats auxiliaryAnalog;
-static_assert(BOOST_DIVIDER_TOP_OHMS > 0 && BOOST_DIVIDER_BOTTOM_OHMS > 0 && BOOST_ADC_SCALE > 0,
-              "Boost divider and calibration must be positive");
 
-static void finishAnalogChannel(uint8_t channel, uint16_t raw, bool ok, uint32_t now) {
-  if (channel == 0) {
-    uint32_t mv = ok ? Ads1115::cellMillivolts(raw, BATTERY_DIVIDER_TOP_OHMS,
-                    BATTERY_DIVIDER_BOTTOM_OHMS, BATTERY_ADC_SCALE) : 0;
-    updateBatteryVoltage(mv, ok && Ads1115::usable(raw) && BatteryVoltage::valid(mv), now);
-  } else if (channel == 1) {
-    uint32_t mv = ok ? Ads1115::cellMillivolts(raw, BOOST_DIVIDER_TOP_OHMS,
-                    BOOST_DIVIDER_BOTTOM_OHMS, BOOST_ADC_SCALE) : 0;
-    // Zero is a valid rail-off measurement (e.g. CYD powered over USB).
-    bool valid = ok && Ads1115::auxiliaryUsable(raw) && mv <= 6500;
-    auxiliaryAnalog.boostMv = valid ? mv : 0;
-    auxiliaryAnalog.boostValid = valid;
-    if (!valid) ++auxiliaryAnalog.errors;
-  } else {
-    uint32_t mv = ok ? Ads1115::inputMillivolts(raw) : 0;
-    bool valid = ok && Ads1115::auxiliaryUsable(raw) && mv <= 3350;
-    auxiliaryAnalog.lightMv = valid ? mv : 0;
-    auxiliaryAnalog.lightPercent = valid ? Ads1115::relativeLight(mv) : 0;
-    auxiliaryAnalog.lightValid = valid;
-    if (!valid) ++auxiliaryAnalog.errors;
-  }
+static bool readFuelGaugeRegister(uint8_t reg, uint16_t& value) {
+  Wire.beginTransmission(BATTERY_MAX17048_ADDR);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom((uint8_t)BATTERY_MAX17048_ADDR, (uint8_t)2) != 2) return false;
+  value = (uint16_t)Wire.read() << 8;
+  value |= (uint8_t)Wire.read();
+  return true;
 }
 
-// One A0/A1/A2 scan per second. No blocking conversion wait; each channel
-// uses its own single shot and verifies the returned mux/gain before reading.
+// Read only: do not reset or quick-start a gauge that remains battery-powered
+// when the K button switches the CYD off. Retry missing hardware each second.
 static void sampleLocalBattery() {
-  static bool pending = false;
-  static uint8_t channel = 0;
-  static uint32_t started = 0, lastPoll = 0;
   uint32_t now = millis();
-  if (!pending) {
-    if (channel == 0) {
-      if (localBattery.lastSampleMs && uint32_t(now - localBattery.lastSampleMs) < 1000) return;
-      localBattery.lastSampleMs = now;
-      ++localBattery.readAttempts;
-    }
-    const uint16_t config = Ads1115::channelConfig(channel);
-    Wire.beginTransmission(BATTERY_ADS1115_ADDR);
-    Wire.write((uint8_t)1);
-    Wire.write((uint8_t)(config >> 8));
-    Wire.write((uint8_t)config);
-    if (Wire.endTransmission() != 0) {
-      // A failed bus invalidates the whole scan immediately, including old aux readings.
-      for (uint8_t input = 0; input < 3; ++input) finishAnalogChannel(input, 0, false, now);
-      channel = 0;
-      return;
-    }
-    pending = true; started = lastPoll = now;
-    return;
+  if (localBattery.lastSampleMs && uint32_t(now - localBattery.lastSampleMs) < 1000) return;
+  localBattery.lastSampleMs = now;
+  ++localBattery.readAttempts;
+  uint16_t version = 0, vcell = 0, soc = 0, crate = 0;
+  bool ok = readFuelGaugeRegister(0x08, version) && version != 0 && version != 0xffff &&
+            readFuelGaugeRegister(0x02, vcell) && readFuelGaugeRegister(0x04, soc);
+  uint32_t mv = Max17048::millivolts(vcell);
+  ok = ok && BatteryVoltage::valid(mv) && soc != 0xffff;
+  updateBatteryVoltage(mv, ok, now);
+  localBattery.gaugeVersion = ok ? version : 0;
+  localBattery.rawVcell = ok ? vcell : 0;
+  localBattery.rawGaugeSoc = ok ? soc : 0;
+  localBattery.rawCrate = 0;
+  localBattery.chargeRatePercentHr = 0;
+  if (!ok) return;
+  localBattery.gaugeSocReliable = true;
+  localBattery.gaugeSoc = Max17048::socPercent(soc);
+  localBattery.percent = localBattery.gaugePercent = Max17048::roundedPercent(soc);
+  localBattery.chargeRateValid = readFuelGaugeRegister(0x16, crate);
+  if (localBattery.chargeRateValid) {
+    localBattery.rawCrate = crate;
+    localBattery.chargeRatePercentHr = Max17048::ratePercentHr(crate);
   }
-  if (uint32_t(now - lastPoll) < 10) return;
-  lastPoll = now;
-  uint16_t config = 0, raw = 0;
-  bool ok = readBatteryAdcRegister(1, config) && Ads1115::configured(config, channel);
-  if (ok && !Ads1115::ready(config) && uint32_t(now - started) < 100) return;
-  ok = ok && Ads1115::ready(config) && readBatteryAdcRegister(0, raw);
-  pending = false;
-  if (!ok) {
-    for (uint8_t input = 0; input < 3; ++input) finishAnalogChannel(input, 0, false, now);
-    channel = 0;
-    return;
-  }
-  finishAnalogChannel(channel, raw, true, now);
-  channel = (channel + 1) % 3;
 }

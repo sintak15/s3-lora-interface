@@ -4,8 +4,8 @@ A touchscreen and local web interface for a Heltec Meshtastic radio, built on
 an ESP32-S3 CYD. Read messages, check radio and battery status, browse nodes,
 and use offline maps without depending on internet access.
 
-**Current firmware: v0.1.112.** See the [November 14 device check](docs/DEVICE_STATUS_2026-11-14.md)
-for the running build and verification limits. The CYD runs this firmware; the Heltec runs
+**Current firmware: v0.1.113.** See the [November 16 device check](docs/DEVICE_STATUS_2026-11-16.md)
+for the running build, UART swap and verification limits. The CYD runs this firmware; the Heltec runs
 Meshtastic and handles the LoRa radio connection.
 
 Both interfaces use a blue theme with bundled Material Symbols Rounded icons,
@@ -15,8 +15,9 @@ readings under expandable topics. CYD label/value readouts use light blue
 labels and white measurements. See the [web UI and display guide](docs/WEB_UI.md).
 
 Battery voltage and estimated state of charge come from a MAX17048 fuel gauge.
-The DWEII USB-C charger/5V boost module replaces TP4056 and MT3608; its K
-button controls the 5V output. Charging status and runtime remain unknown.
+The latest photographed power assembly is a 70 x 30 x 15 mm USB-C charger/boost
+carrier, with a pocket cutout for a 14 x 8.55 mm toggle switch. Charging status
+and runtime remain unknown.
 The ATGM336H supplies NMEA positions at 9600 baud. See the
 [MAX17048 guide](docs/BATTERY_STATS.md) and [current wiring](docs/WIRING.md).
 
@@ -28,8 +29,8 @@ All modules share a common ground; UART and I²C signals use 3.3 V logic.
 
 | CYD pin / terminal | Connect to | Purpose |
 | --- | --- | --- |
-| **GPIO14 — RX** | **Heltec GPIO39 — TX** | Heltec → CYD, 115200 baud |
-| **GPIO21 — TX** | **Heltec GPIO38 — RX** | CYD → Heltec, 115200 baud |
+| **GPIO21 — RX** | **Heltec GPIO39 — TX** | Heltec → CYD, 115200 baud |
+| **GPIO14 — TX** | **Heltec GPIO38 — RX** | CYD → Heltec, 115200 baud |
 | **GPIO3 — GPS RX** | **GPS TX** | GPS → CYD, 9600 baud; positions can be shared over the existing Heltec link |
 | **GPIO2** | Leave disconnected | GPS is receive-only; no outside sensor installed |
 | **GPIO16 - SDA** | MAX17048 SDA and built-in touch/codec | Shared I2C bus; MAX17048 address 0x36 |
@@ -101,7 +102,7 @@ The current build uses:
 | ATGM336H GPS breakout and antenna | NMEA location input to CYD |
 | MAX17048 fuel-gauge breakout | Battery voltage monitoring |
 | Single-cell rechargeable battery, 2500 mAh 18650 in this build | Portable power |
-| DWEII USB-C charger / 5V 2A boost module | Charging and boosted supply |
+| USB-C charger and boost assembly on a 70 x 30 x 15 mm carrier | Charging and boosted supply; verify the actual module ratings |
 | FAT32 MicroSD card, optional | Offline maps and persistent logs |
 
 The verified CYD has 16 MiB flash and 8 MiB PSRAM. Pin assignments below are
@@ -109,11 +110,15 @@ specific to this hardware. GPIO numbers are not physical header positions.
 
 ## Enclosure
 
-The latest mechanical prototype is [V6 slim](docs/ENCLOSURE_V6_SLIM.md):
-112 × 108 × 32 mm, with a physically rotated CYD, internal screenless Heltec,
-single 18650 holder and compact USB-C power board. Its auxiliary board mount
-still uses the earlier ADS1115 envelope; MAX17048 fit needs measurement.
-Firmware remains portrait. Earlier print sets below remain available.
+The latest fit prototype is the [split rear power pocket](docs/POWER_POCKET_FIT2.md)
+for the photographed V4 outline: 104 x 124 mm, a 32 mm main body and 51.5 mm
+maximum depth at the pocket. Use the lightweight main rear and fit10 pocket.
+The pocket has three screw mounts, an oval USB opening, a U-slot for the toggle
+switch, and two 5 mm-high PCB end ledges. The latest revision still needs
+physical fit verification. Firmware remains portrait.
+
+[V6 slim](docs/ENCLOSURE_V6_SLIM.md) is an earlier landscape mechanical proposal
+with provisional component envelopes; it is not the current fitted case.
 
 The V4 print set predates the current GPS hardware. Its mounting envelopes
 are historical; check the [historical sensor adapters](docs/ENCLOSURE_SENSORS.md)
@@ -180,24 +185,25 @@ All boards share a common ground.
 
 ### Power and battery monitoring
 
-The battery connects to the DWEII charging/boost module, whose 5V output powers
-the CYD and Heltec. K single press enables output; two consecutive short
-presses disable it. The listing specifies automatic output shutdown below
-50mA continuous load. Its USB-C input charges the cell; the CYD USB port does
-not charge this battery.
+The battery connects to the charger/boost assembly; its regulated 5V output
+supplies the CYD and Heltec. The latest photos show separate charger and boost
+modules on a carrier. Confirm their terminals, protection and toggle-switch
+wiring on the actual assembly. Charge through the charger USB input; the CYD
+USB port does not charge this battery. Earlier DWEII K-button behavior does
+not establish the current assembly switching or load-sharing behavior.
 
 The MAX17048 monitors the cell side without an ADC divider. Its battery input
 must not connect to 5V or regulated CYD 3V3. Exact logic-power and ground wiring
 depends on the breakout and charger protection topology; verify I2C cannot
-backfeed the CYD with K off. Follow [battery checks](docs/BATTERY_STATS.md).
+backfeed the CYD with system power off. Follow [battery checks](docs/BATTERY_STATS.md).
 Keep the CYD battery socket empty.
 
 ### CYD ↔ Heltec serial
 
 | CYD | Heltec |
 | --- | --- |
-| GPIO14 — RX | GPIO39 — TX |
-| GPIO21 — TX | GPIO38 — RX |
+| GPIO21 — RX | GPIO39 — TX |
+| GPIO14 — TX | GPIO38 — RX |
 | GND | GND |
 
 In the Meshtastic serial module, set **Enabled**, **PROTO / Protobuf** mode,

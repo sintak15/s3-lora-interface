@@ -232,7 +232,7 @@ struct LocalBatteryStats {
   int gaugePercent = -1;
   uint8_t trendSampleCount = 0;
   char powerState[36] = "Battery: Unavailable";
-  char percentSource[32] = "ADS1115 voltage estimate";
+  char percentSource[32] = "MAX17048 ModelGauge";
   uint16_t gaugeVersion = 0;
   uint16_t rawGaugeSoc = 0;
   float gaugeSoc = 0.0f;
@@ -664,7 +664,6 @@ static lv_obj_t* pagePet = nullptr;
 static lv_obj_t* pagePetCare = nullptr;
 static lv_obj_t* pageGameBoy = nullptr;
 static lv_obj_t* pageGameBoyPlayer = nullptr;
-static lv_obj_t* btnHomeGames = nullptr;
 static lv_obj_t* pageOperate = nullptr;
 static lv_obj_t* pageDiagnose = nullptr;
 static lv_obj_t* pageNodes = nullptr;

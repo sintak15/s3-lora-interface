@@ -1,6 +1,6 @@
-# Games and conversations (v0.1.112)
+# Games and conversations (v0.1.113)
 
-Open **Games** on Home or Menu. **Pets** contains **Tamapetchi** and
+Open **Menu > Games**. The Home heading shortcut has been removed. **Pets** contains **Tamapetchi** and
 **Giraffegotchi**; **Game Boy** opens the Peanut GB ROM browser.
 
 ## Pets

@@ -565,23 +565,17 @@ static void refreshScreenUi() {
     char voltageText[24], percentText[40];
     if (localBattery.voltageValid) {
       snprintf(voltageText, sizeof(voltageText), "%.3f V", localBattery.batteryMv / 1000.0f);
-      snprintf(percentText, sizeof(percentText), "~%d%% (voltage estimate)", localBattery.percent);
+      snprintf(percentText, sizeof(percentText), "%d%% (MAX17048 estimate)", localBattery.percent);
     } else {
       strlcpy(voltageText, "Unavailable", sizeof(voltageText));
       strlcpy(percentText, "Unavailable", sizeof(percentText));
     }
     snprintf(batteryText, sizeof(batteryText),
-             "Battery voltage monitor\nSource: ADS1115 A0 (0x%02X)\nVoltage: %s\nLevel: %s\nMeasurement: %s\nCharging: Not monitored\nRuntime: Unavailable\n\nS3 interface\nUptime: %lu s\nHeap free/min: %lu/%lu KB\nPSRAM free: %lu KB",
-             BATTERY_ADS1115_ADDR, voltageText, percentText,
+             "Battery fuel gauge\nSource: MAX17048 (0x%02X)\nVoltage: %s\nLevel: %s\nMeasurement: %s\nCharging: Not monitored\nRuntime: Unavailable\n\nS3 interface\nUptime: %lu s\nHeap free/min: %lu/%lu KB\nPSRAM free: %lu KB",
+             BATTERY_MAX17048_ADDR, voltageText, percentText,
              localBattery.voltageValid ? "available" : "unavailable",
              (unsigned long)(millis() / 1000), (unsigned long)(ESP.getFreeHeap() / 1024),
              (unsigned long)(ESP.getMinFreeHeap() / 1024), (unsigned long)(ESP.getFreePsram() / 1024));
-    char boostText[24], lightText[56];
-    if (auxiliaryAnalog.boostValid) snprintf(boostText, sizeof(boostText), "%.3f V", auxiliaryAnalog.boostMv / 1000.0f);
-    else strlcpy(boostText, "Unavailable", sizeof(boostText));
-    if (auxiliaryAnalog.lightValid) snprintf(lightText, sizeof(lightText), "%u%% relative (%.3f V)",
-        (unsigned)auxiliaryAnalog.lightPercent, auxiliaryAnalog.lightMv / 1000.0f);
-    else strlcpy(lightText, "Unavailable", sizeof(lightText));
     char environmentText[80];
     if (environmentAvailable()) snprintf(environmentText, sizeof(environmentText), "%.1f C / %.1f%% RH",
         environmentReading.temperatureTenths / 10.0f, environmentReading.humidityTenths / 10.0f);
@@ -589,16 +583,12 @@ static void refreshScreenUi() {
     size_t environmentUsed = strlen(batteryText);
     snprintf(batteryText + environmentUsed, sizeof(batteryText) - environmentUsed,
              "\n\nOutside AM2302: %s\nSensor errors: %lu", environmentText, (unsigned long)environmentErrors);
-    size_t analogUsed = strlen(batteryText);
-    snprintf(batteryText + analogUsed, sizeof(batteryText) - analogUsed,
-             "\n\nBoosted supply (A1): %s\nAmbient light (A2): %s\nAux ADC errors: %lu",
-             boostText, lightText, (unsigned long)auxiliaryAnalog.errors);
     if (swPowerLogRotation) {
       if (batteryCycle.rotationEnabled) lv_obj_add_state(swPowerLogRotation, LV_STATE_CHECKED);
       else lv_obj_clear_state(swPowerLogRotation, LV_STATE_CHECKED);
     }
     size_t used = strlen(batteryText);
-    snprintf(batteryText + used, sizeof(batteryText) - used, "\n\nContinuous log: %s\nRetention: %s\nLog age: %.1f h\nMode: %s\nRows/errors: %lu/%lu\nVoltage span/SD: %lu/%.1f mV\nMax sample step: %lu mV\nADC read errors: %lu\n1 Hz samples; not RF noise.",
+    snprintf(batteryText + used, sizeof(batteryText) - used, "\n\nContinuous log: %s\nRetention: %s\nLog age: %.1f h\nMode: %s\nRows/errors: %lu/%lu\nVoltage span/SD: %lu/%.1f mV\nMax sample step: %lu mV\nGauge read errors: %lu\n1 Hz samples; not RF noise.",
              batteryCycle.status, batteryCycle.rotationEnabled ? "48h + previous" : "Unlimited",
              batteryCycle.rotationClock.elapsed() / 3600000.0, batteryCyclePhase(), (unsigned long)batteryCycle.rows, (unsigned long)batteryCycle.errors,
              (unsigned long)batteryCycle.lastSpanMv, batteryCycle.lastStdDevMv,

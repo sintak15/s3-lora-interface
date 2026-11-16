@@ -100,16 +100,16 @@ static void appendBatteryStatusJson(String& json) {
   json += "\"batteryEstimated\":true,";
   json += "\"battery\":" + (localBattery.voltageValid ? String(localBattery.percent) : String("null")) + ",";
   json += "\"voltage\":" + (localBattery.voltageValid ? String(localBattery.batteryMv / 1000.0f, 2) : String("null")) + ",";
-  json += "\"fuelGauge\":\"" + String("none") + "\",";
-  json += "\"fuelGaugePresent\":false,";
-  json += "\"fuelGaugeSoc\":null,";
-  // Retain old API keys, but no fuel-gauge data exists.
+  json += "\"fuelGauge\":\"" + String("MAX17048") + "\",";
+  json += "\"fuelGaugePresent\":" + String(localBattery.gaugeSocReliable ? "true" : "false") + ",";
+  json += "\"fuelGaugeSoc\":" + (localBattery.gaugeSocReliable ? String(localBattery.gaugeSoc, 3) : String("null")) + ",";
+  // Legacy correction keys remain null; use the unmodified ModelGauge SOC.
   json += "\"fuelGaugeCorrectedSoc\":null,";
   json += "\"fuelGaugeCorrectedPercent\":null,";
   json += "\"fuelGaugeSocReliable\":" + String(localBattery.gaugeSocReliable ? "true" : "false") + ",";
-  json += "\"fuelGaugeRawSoc\":null,";
+  json += "\"fuelGaugeRawSoc\":" + (localBattery.gaugeSocReliable ? String(localBattery.rawGaugeSoc) : String("null")) + ",";
   json += "\"fuelGaugeQuickStartSent\":false,";
-  json += "\"fuelGaugeVersion\":null,";
+  json += "\"fuelGaugeVersion\":" + (localBattery.gaugeSocReliable ? String(localBattery.gaugeVersion) : String("null")) + ",";
   json += "\"senseVoltage\":" + String(localBattery.filteredPackMv / 1000.0f, 2) + ",";
   json += "\"rawSenseVoltage\":" + String(localBattery.rawPackMv / 1000.0f, 2) + ",";
   json += "\"batteryVoltageUnstable\":" + String(localBattery.voltageUnstable ? "true" : "false") + ",";

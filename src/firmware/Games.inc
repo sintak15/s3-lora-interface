@@ -264,7 +264,7 @@ static void buildGamesUi() {
   lv_obj_add_flag(gbErrorLabel, LV_OBJ_FLAG_HIDDEN);
 }
 static void clearGamesUiPointers() {
-  pageGames = pagePets = pagePet = pagePetCare = pageGameBoy = pageGameBoyPlayer = btnHomeGames = nullptr;
+  pageGames = pagePets = pagePet = pagePetCare = pageGameBoy = pageGameBoyPlayer = nullptr;
   petTitle = petStats = petMood = petSprite = romList = romStatus = gbCanvas = gbErrorLabel = nullptr;
   tamaAvatar = nullptr;
   for (auto& label : petDashboard) label = nullptr;

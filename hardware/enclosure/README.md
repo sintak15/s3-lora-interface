@@ -4,7 +4,21 @@ All OpenSCAD sources, published STL exports, JSON geometry reports and fit
 coupons live in this folder. Run tool commands from the repository root. Part
 names and geometry are unchanged by the repository reorganization.
 
-## V6 slim: current hardware prototype
+## Current split rear and power pocket
+
+- [Main back piece](rear-power-pocket-light-main.stl)
+- [Latest pocket: fit10, PCB ledges and 2 mm extra switch clearance](rear-power-pocket-fit10-height-plus2.stl)
+- [Latest pocket source](enclosure_rear_power_pocket_fit10_height_plus2.scad)
+- [Dimensions, fit history and assembly limits](../../docs/POWER_POCKET_FIT2.md)
+
+User references: charger/boost carrier 70 x 30 x 15 mm; toggle switch
+14 x 8.55 mm. The 104 x 124 mm V4-derived shell has a 32 mm main-body depth;
+fit10 reaches 51.5 mm at the pocket. The pocket retains three original screw
+positions and the main back interface. Earlier exported revisions are retained.
+The latest geometry is mesh-checked; physical fit and final front-case port
+alignment remain to be verified. The desk shoes were removed at user request.
+
+## Earlier V6 landscape proposal
 
 [Standalone OpenSCAD source](enclosure_v6_slim.scad) and
 [dimensions, parts and measurement checklist](../../docs/ENCLOSURE_V6_SLIM.md).
