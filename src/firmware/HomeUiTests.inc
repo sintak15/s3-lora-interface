@@ -18,7 +18,7 @@ static bool runHomeUiTests() {
   radioResponseSeen = true; lastRadioResponseMs = millis();
   localBattery.voltageValid = true; localBattery.charging = true; localBattery.percent = 100; localBattery.batteryMv = 4200;
   refreshDashboardLabels();
-  check("Connected and estimated battery states", strcmp(lv_label_get_text(lblHomeLink), "Connected") == 0 && strcmp(lv_label_get_text(lblHomePower), "~100%") == 0 && strcmp(lv_label_get_text(lblHomePowerDetail), "4.20 V (estimated level)") == 0 && lv_bar_get_value(homePowerBar) == 100);
+  check("Connected and estimated battery states", strcmp(lv_label_get_text(lblHomeLink), "Connected") == 0 && strcmp(lv_label_get_text(lblHomePower), "~100%") == 0 && strcmp(lv_label_get_text(lblHomePowerDetail), "4.20 V") == 0 && lv_bar_get_value(homePowerBar) == 100);
   localBattery.charging = false; localBattery.chargeRateValid = true;
   localBattery.batteryLow = localBattery.batteryCritical = false;
   batteryRuntime.restore(10); batteryRuntime.sample(millis(), 49, true, false);

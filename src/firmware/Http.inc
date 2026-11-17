@@ -205,17 +205,10 @@ static void appendTxStatusJson(String& json) {
 static void appendChatStatusJson(String& json) {
   json += "\"chat\":\"" + jsonEscape(publicChatLog) + "\",";
   json += "\"publicChat\":\"" + jsonEscape(publicChatLog) + "\",";
-  json += "\"secondaryChat\":\"" + jsonEscape(familyChatLog) + "\",";
-  json += "\"privateChat\":\"" + jsonEscape(familyChatLog) + "\",";
-  json += "\"familyChat\":\"" + jsonEscape(familyChatLog) + "\",";
   json += "\"directChat\":\"" + jsonEscape(directChatLog) + "\",";
   json += "\"chatHistoryLoaded\":" + String(chatHistoryLoadedFromSd ? "true" : "false") + ",";
   json += "\"publicChatBytes\":" + String(strlen(publicChatLog)) + ",";
-  json += "\"secondaryChatBytes\":" + String(strlen(familyChatLog)) + ",";
-  json += "\"privateChatBytes\":" + String(strlen(familyChatLog)) + ",";
   json += "\"directChatBytes\":" + String(strlen(directChatLog)) + ",";
-  json += "\"secondaryChannel\":" + String(privateChannelIndex) + ",";
-  json += "\"privateChannel\":" + String(privateChannelIndex) + ",";
 }
 
 static void appendLinkStatusJson(String& json, const char* rxAge) {
@@ -255,6 +248,7 @@ static void appendInterfaceStatusJson(String& json, const String& wifiIp, const 
   json += "\"webUser\":\"" + jsonEscape(webUiUser) + "\",";
   json += "\"setupRequired\":" + String(usingDefaultWebCredentials() ? "true" : "false") + ",";
   json += "\"firmwareVersion\":\"" + String(FIRMWARE_VERSION) + "\",";
+  appendClockStatusJson(json);
   json += "\"gitCommit\":\"" + String(FIRMWARE_GIT_COMMIT) + "\",";
   json += "\"sourceDirty\":" + String(FIRMWARE_SOURCE_DIRTY ? "true" : "false") + ",";
   json += "\"buildDate\":\"" + String(__DATE__) + "\",";
@@ -632,6 +626,7 @@ static String buildFieldReportJson() {
   json.reserve(3500);
   json = "{\"reportVersion\":1,";
   json += "\"firmwareVersion\":\"" + String(FIRMWARE_VERSION) + "\",";
+  appendClockStatusJson(json);
   json += "\"gitCommit\":\"" + String(FIRMWARE_GIT_COMMIT) + "\",";
   json += "\"sourceDirty\":" + String(FIRMWARE_SOURCE_DIRTY ? "true" : "false") + ",";
   json += "\"built\":\"" + String(__DATE__) + " " + __TIME__ + "\",";
@@ -882,7 +877,7 @@ static void handleSend() {
   if (channel == "public" || channel == "primary") {
     channelIndex = PUBLIC_CHANNEL_INDEX;
   } else if (channel == "secondary" || channel == "family" || channel == "private") {
-    channelIndex = privateChannelIndex;
+    server.send(400,"text/plain","Secondary messaging is not enabled"); return;
   } else {
     String index = channel.startsWith("ch:") ? channel.substring(3) : channel;
     if (!Reliability::parseInteger(index.c_str(), 0, MAX_CHANNELS - 1, parsed)) {
@@ -1085,7 +1080,9 @@ static void handleFirmwareUpdateDone() {
 #include "GamesHttp.inc"
 #include "DirectMessagesHttp.inc"
 #include "SdMirrorHttp.inc"
+#include "EmojiHttp.inc"
 static void registerWebRoutes() {
+  registerEmojiRoutes();
   registerGamesRoutes();
   registerDirectMessageRoutes();
   registerSdMirrorRoutes();
@@ -1180,6 +1177,7 @@ static void registerWebRoutes() {
       return;
     }
     initSdStorage();
+    initEmojiAssets();
     server.send(sdStorage.available ? 200 : 503, "text/plain", sdStorage.status);
   });
   server.on("/nodes/clear", HTTP_POST, []() {

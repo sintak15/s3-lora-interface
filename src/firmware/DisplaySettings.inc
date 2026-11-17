@@ -25,6 +25,8 @@ static void applyFontMode() {
     UI_FONT_SMALL = &comic_neue_13;
     UI_FONT_DEFAULT = &comic_neue_15;
   }
+  UI_FONT_SMALL = emojiFont(UI_FONT_SMALL);
+  UI_FONT_DEFAULT = emojiFont(UI_FONT_DEFAULT);
 }
 
 static void backlightSliderEvent(lv_event_t* e) {

@@ -277,6 +277,7 @@ static void initSdStorage() {
     return;
   }
   mapStorageGeneration.fetch_add(1);
+  closeEmojiAssets();
   GptStorage::end();
   mapTileCacheResident.store(0);
   mapCanvasCached = false;

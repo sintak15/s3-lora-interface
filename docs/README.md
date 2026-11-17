@@ -12,6 +12,8 @@ historical.
 ## Firmware and operation
 
 - [Build, verification and source layout](BUILD.md)
+- [v0.1.114 installed: richer UI, emoji, Family removal and Central time](DEVICE_STATUS_V114_2026-11-16.md)
+- [CYD color emoji assets, storage and automatic Central DST](CYD_COLOR_EMOJI.md)
 - [Device firmware and swapped Heltec UART — November 16, 2026](DEVICE_STATUS_2026-11-16.md)
 - [Earlier device check — November 14, 2026](DEVICE_STATUS_2026-11-14.md)
 - [Web navigation, rounded icons, blue theme and CYD label/value colors](WEB_UI.md)

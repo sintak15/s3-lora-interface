@@ -2,6 +2,8 @@
 
 // Internal interfaces shared by the firmware modules.
 static fs::FS& sdCardFilesystem();
+static void closeEmojiAssets();
+static void initEmojiAssets();
 static bool sendTextMessage(const char* text, int8_t channelIndex = PUBLIC_CHANNEL_INDEX);
 static bool sendDirectTextMessage(const char* text, uint32_t toNode);
 static bool isDirectAddress(uint32_t to);
@@ -55,7 +57,6 @@ static void showPage(lv_obj_t* target, bool remember = true);
 static void ensureWifiScanPage();
 static void detectMapTileRoot(bool logResult = false);
 static void printMapTileRootCandidates();
-static void serviceOneTimeChannelProvision();
 static bool usbTileUploadActive();
 static void serviceUsbTileTimeout();
 static bool handleUsbTileCommand(char* command);

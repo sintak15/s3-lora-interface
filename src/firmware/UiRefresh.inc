@@ -69,7 +69,7 @@ static void refreshDashboardLabels() {
       else lv_obj_add_flag(lblHomeUnread,LV_OBJ_FLAG_HIDDEN);
     }
   }
-  if (lblHomeMessages) lv_label_set_text(lblHomeMessages, previewLatest[0] ? previewLatest : "No messages yet");
+  if (lblHomeMessages) setEmojiLabelText(lblHomeMessages, previewLatest[0] ? previewLatest : "No messages yet");
   if (lblHomePower) {
     if (!localBattery.voltageValid) strlcpy(line, "--", sizeof(line));
     else snprintf(line, sizeof(line), "~%d%%", localBattery.percent);
@@ -78,14 +78,15 @@ static void refreshDashboardLabels() {
     lv_obj_set_style_text_color(lblHomePower, lv_color_hex(color), 0);
     if (lblHomePowerDetail) {
       if (!localBattery.voltageValid) snprintf(line, sizeof(line), "No battery reading");
-      else snprintf(line, sizeof(line), "%.2f V (estimated level)", localBattery.batteryMv / 1000.0f);
+      else if(localBattery.batteryLow || localBattery.batteryCritical) snprintf(line,sizeof(line),"Charge soon");
+      else snprintf(line, sizeof(line), "%.2f V", localBattery.batteryMv / 1000.0f);
       lv_label_set_text(lblHomePowerDetail, line);
     }
     if (homePowerBar) {
       if (localBattery.voltageValid) lv_obj_clear_flag(homePowerBar, LV_OBJ_FLAG_HIDDEN);
       else lv_obj_add_flag(homePowerBar, LV_OBJ_FLAG_HIDDEN);
       lv_bar_set_value(homePowerBar, constrain(localBattery.percent, 0, 100), LV_ANIM_OFF);
-      lv_obj_set_style_bg_color(homePowerBar, lv_color_hex(localBattery.batteryLow || localBattery.batteryCritical ? color : 0x65B0FF), LV_PART_INDICATOR);
+      lv_obj_set_style_bg_color(homePowerBar, lv_color_hex(localBattery.batteryLow || localBattery.batteryCritical ? color : 0x63D8B0), LV_PART_INDICATOR);
     }
   }
   if (lblMsgPublic) {
@@ -117,9 +118,10 @@ static void refreshScreenUi() {
   refreshSdUsage();
 
   char status[48];
-  if (localGps.time.isValid()) {
-    int cdtHour = (localGps.time.hour() + 19) % 24;
-    snprintf(status, sizeof(status), "%02d:%02d", cdtHour, localGps.time.minute());
+  const uint32_t utc=currentUtcEpoch();
+  if (utc) {
+    const auto clock=CentralTime::local(utc);
+    snprintf(status, sizeof(status), "%02u:%02u",clock.hour,clock.minute);
   } else {
     strlcpy(status, "CYD", sizeof(status));
   }
@@ -768,7 +770,7 @@ static bool runUiSmokeTests() {
     forcePageRefresh = true;
     refreshScreenUi();
     text = lv_label_get_text(lblBatteryStats);
-    bool missingOk = strstr(text, "Battery voltage monitor") && strstr(text, "PSRAM free:");
+    bool missingOk = strstr(text, "Battery fuel gauge") && strstr(text, "PSRAM free:");
     Serial.printf("[test-ui] Battery voltage unavailable: %s\n", missingOk ? "PASS" : "FAIL");
     passed &= missingOk;
   }

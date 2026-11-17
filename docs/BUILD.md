@@ -30,8 +30,15 @@ updating those hashes and rerunning verification.
 
 The LVGL configuration is now checked in as `config/lv_conf.h` and selected
 through `LV_CONF_PATH` in `build_opt.h`. It enables RGB565, PSRAM allocation,
-and the fonts used by the UI. There is no need to edit a shared Arduino library
+and the fonts used by the UI, including native image-font support for color emoji.
+There is no need to edit a shared Arduino library
 configuration. TFT_eSPI uses the checked-in `tft_setup.h`.
+
+The full Unicode 17 emoji images are a separate 6.56 MiB SD asset pack; they do
+not consume OTA application space. Run `python tools/build_emoji_pack.py` with
+Pillow installed, then use `tools/install_emoji_assets.py` to install through
+the authenticated device API. A firmware upload preserves the installed pack.
+See [reproduction, installation and licenses](CYD_COLOR_EMOJI.md).
 
 Notification audio uses GPIO8 to feed the ES8311 DAC, unity codec gain and a
 dedicated PCM task. Short boops and bubble pops have separate message/direct

@@ -4,8 +4,8 @@ A touchscreen and local web interface for a Heltec Meshtastic radio, built on
 an ESP32-S3 CYD. Read messages, check radio and battery status, browse nodes,
 and use offline maps without depending on internet access.
 
-**Current firmware: v0.1.113.** See the [November 16 device check](docs/DEVICE_STATUS_2026-11-16.md)
-for the running build, UART swap and verification limits. The CYD runs this firmware; the Heltec runs
+**Current firmware: v0.1.114.** See the [v0.1.114 device check](docs/DEVICE_STATUS_V114_2026-11-16.md)
+for the installed build, storage and verification results. The CYD runs this firmware; the Heltec runs
 Meshtastic and handles the LoRa radio connection.
 
 Both interfaces use a blue theme with bundled Material Symbols Rounded icons,
@@ -13,6 +13,11 @@ rounded cards and consistent navigation feedback. Web Settings opens to five sea
 categories and one editor at a time; Health and SD storage keep detailed
 readings under expandable topics. CYD label/value readouts use light blue
 labels and white measurements. See the [web UI and display guide](docs/WEB_UI.md).
+
+Public and Direct chat support the complete Unicode 17 color emoji collection
+from SD. Family messaging and its provisioning preset are removed. The clock
+and displayed chat timestamps follow US Central time, switching automatically
+between CST and CDT. See [color emoji, storage and Central time](docs/CYD_COLOR_EMOJI.md).
 
 Battery voltage and estimated state of charge come from a MAX17048 fuel gauge.
 The latest photographed power assembly is a 70 x 30 x 15 mm USB-C charger/boost

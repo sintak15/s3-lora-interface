@@ -7,7 +7,7 @@ static Page page(unsigned index) {
     {"home", pageLauncher}, {"menu", pageFunctions}, {"messages", pageOperate},
     {"health", pageDiagnose}, {"nodes", pageNodes}, {"node-detail", pageNodeDetail},
     {"mesh-health", pageMeshHealth}, {"packets", pagePacketInspector}, {"delivery", pageTxHistory},
-    {"public", pagePublicChat}, {"secondary", pagePrivateChat}, {"direct", pageDirectChat},
+    {"public", pagePublicChat}, {"direct", pageDirectChat},
     {"message-test", pageMessageDiag}, {"map", pageGps}, {"coverage", pageMapCoverage},
     {"system", pageSystem}, {"interface", pageSystemInterface}, {"serial", pageSystemSerial},
     {"radio", pageSystemRadio}, {"gps", pageSystemGps}, {"gps-config", pageGpsConfig},
@@ -160,6 +160,15 @@ static void handle() {
   if (requested == "node-detail" && nodeCount) selectedNodeNum = nodes[0].num;
   showPage(page(target).object, false);
   forcePageRefresh = true; refreshScreenUi(); lastGamesRefresh = 0; serviceGames(); lv_obj_update_layout(mainScreen);
+  if(requested=="public" && variant=="emoji") {
+    // Display fixture only: no radio transmission, SD history or saved settings.
+    setChatTextNewest(taPublicChat,
+      "[12:00] [from demo] Hello mesh \xf0\x9f\x91\x8b\n"
+      "[12:01] [me] \xf0\x9f\x98\x80 \xe2\x9d\xa4\xef\xb8\x8f \xf0\x9f\x8e\x89\n"
+      "[12:02] [from demo] \xf0\x9f\x91\x8b\xf0\x9f\x8f\xbd \xf0\x9f\x87\xba\xf0\x9f\x87\xb8 5\xef\xb8\x8f\xe2\x83\xa3\n"
+      "[12:03] [me] \xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x91\xa7 \xf0\x9f\x8d\xbb\n",true);
+    lv_obj_update_layout(mainScreen);
+  }
   Audit audit{entries};
   audit.root = page(target).object; audit.collect(audit.root); audit.overlaps();
   unsigned bars = audit.count;

@@ -83,6 +83,10 @@ static void styleDarkObject(lv_obj_t* obj, uint32_t bg, uint32_t text) {
   }
   lv_obj_set_style_bg_color(obj, lv_color_hex(bg), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
+  if(bg==COLOR_PANEL || bg==COLOR_BG) {
+    lv_obj_set_style_bg_grad_color(obj,lv_color_mix(lv_color_hex(bg),lv_color_hex(0x204A69),215),0);
+    lv_obj_set_style_bg_grad_dir(obj,LV_GRAD_DIR_VER,0);
+  }
   lv_obj_set_style_text_color(obj, lv_color_hex(text), LV_PART_MAIN);
   lv_obj_set_style_shadow_width(obj, 0, LV_PART_MAIN);
   styleThemeControl(obj);
@@ -91,6 +95,7 @@ static void styleDarkObject(lv_obj_t* obj, uint32_t bg, uint32_t text) {
 static void styleDarkBorder(lv_obj_t* obj, uint32_t color) {
   lv_obj_set_style_border_color(obj, lv_color_hex(color), LV_PART_MAIN);
   lv_obj_set_style_border_width(obj, 1, LV_PART_MAIN);
+  lv_obj_set_style_border_opa(obj,210,LV_PART_MAIN);
 }
 
 static void styleDarkTextArea(lv_obj_t* ta) {
@@ -771,11 +776,59 @@ static bool setReadonlyTextNewest(lv_obj_t* ta, const char* text, bool forceScro
   return !same;
 }
 
+struct ChatViewState {uint64_t hash=0;size_t length=0;bool valid=false;};
+static lv_obj_t* makeChatView(lv_obj_t* parent,int y,int height) {
+  auto* view=lv_obj_create(parent);
+  lv_obj_set_size(view,SCREEN_W-16,height);lv_obj_align(view,LV_ALIGN_TOP_MID,0,y);
+  styleDarkObject(view,COLOR_INPUT,0xE8F2FF);styleDarkBorder(view,0x39638D);
+  lv_obj_set_style_radius(view,8,0);lv_obj_set_style_pad_all(view,5,0);
+  lv_obj_set_style_pad_row(view,5,0);lv_obj_set_flex_flow(view,LV_FLEX_FLOW_COLUMN);
+  UiScroll::vertical(view);
+  auto* state=(ChatViewState*)heap_caps_calloc(1,sizeof(ChatViewState),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+  lv_obj_set_user_data(view,state);
+  lv_obj_add_event_cb(view,[](lv_event_t* e){heap_caps_free(lv_obj_get_user_data(lv_event_get_target(e)));},LV_EVENT_DELETE,nullptr);
+  return view;
+}
 static bool setChatTextNewest(lv_obj_t* area, const char* text, bool forceScroll) {
-  static char colored[CHAT_SIZE * 2 + 1024];
-  bool formatted = ChatText::format(colored, sizeof(colored), text);
-  lv_label_set_recolor(lv_textarea_get_label(area), formatted);
-  return setReadonlyTextNewest(area, formatted ? colored : text, forceScroll);
+  if(!area||!text)return false;
+  auto* state=(ChatViewState*)lv_obj_get_user_data(area);
+  uint64_t hash=14695981039346656037ULL;size_t length=0;
+  while(text[length]) {hash^=uint8_t(text[length++]);hash*=1099511628211ULL;}
+  const bool same=state && state->valid && state->hash==hash && state->length==length;
+  const bool follow=forceScroll || lv_obj_get_scroll_bottom(area)<=4;
+  const lv_coord_t scrollY=lv_obj_get_scroll_y(area);
+  if(!same) {
+    static char* localText=(char*)heap_caps_malloc(CHAT_SIZE*2+256,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    static char* shaped=(char*)heap_caps_malloc(CHAT_SIZE*3+512,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(!localText||!shaped)return false;
+    const char* localized=CentralTime::displayLog(localText,CHAT_SIZE*2+256,text)?localText:text;
+    if(!EmojiText::shape(shaped,CHAT_SIZE*3+512,localized))return false;
+    lv_obj_clean(area);
+    auto addMessage=[&](const char* message) {
+      auto* label=lv_label_create(area);lv_obj_set_width(label,lv_pct(100));
+      lv_label_set_long_mode(label,LV_LABEL_LONG_WRAP);lv_label_set_recolor(label,false);
+      const bool mine=ChatText::direction(message)==ChatText::Direction::Mine;
+      lv_obj_set_style_text_font(label,UI_FONT_SMALL,0);
+      lv_obj_set_style_text_color(label,lv_color_hex(mine?0x85BFFF:0xF4F8FF),0);
+      lv_obj_set_style_bg_color(label,lv_color_hex(mine?0x143452:0x102438),0);
+      lv_obj_set_style_bg_opa(label,LV_OPA_COVER,0);lv_obj_set_style_radius(label,5,0);
+      lv_obj_set_style_pad_all(label,3,0);lv_obj_set_style_text_line_space(label,1,0);
+      lv_obj_clear_flag(label,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+      lv_label_set_text(label,message);
+    };
+    char* start=shaped;
+    for(char* at=shaped;*at;++at) if(*at=='\n' && at[1] && ChatText::direction(at+1)!=ChatText::Direction::Continuation) {
+      *at=0;addMessage(start);*at='\n';start=at+1;
+    }
+    if(*start)addMessage(start);
+    if(state) {state->hash=hash;state->length=length;state->valid=true;}
+    lv_obj_update_layout(area);
+  }
+  if(!same||forceScroll) {
+    if(follow) lv_obj_scroll_to_y(area,32767,LV_ANIM_OFF);
+    else lv_obj_scroll_to_y(area,scrollY,LV_ANIM_OFF);
+  }
+  return !same;
 }
 
 static void loadPowerLogView() {
@@ -1455,7 +1508,6 @@ static void buildScreenUi() {
   pagePacketInspector = makePage(screen);
   pageTxHistory = makePage(screen);
   pagePublicChat = makePage(screen);
-  pagePrivateChat = makePage(screen);
   pageDirectChat = makePage(screen);
   pageDirectInbox = makePage(screen);
   pageMessageDiag = makePage(screen);
@@ -1503,13 +1555,10 @@ static void buildScreenUi() {
   makePageScrollable(pageOperate);
   lv_obj_t* publicTile = makeSystemTile(pageOperate, publicChannelLabel(), 0, 0, [](lv_event_t*) { showPage(pagePublicChat); });
   lblTilePublic = lv_obj_get_child(publicTile, 0);
-  lv_obj_t* privateTile = makeSystemTile(pageOperate, privateChannelLabel(), 1, 0, [](lv_event_t*) { showPage(pagePrivateChat); });
-  lblTilePrivate = lv_obj_get_child(privateTile, 0);
-  makeSystemTile(pageOperate, "Direct", 0, 1, [](lv_event_t*) { showPage(pageDirectInbox); });
-  makeSystemTile(pageOperate, "TX Log", 1, 1, [](lv_event_t*) { showPage(pageTxHistory); });
+  makeSystemTile(pageOperate, "Direct", 1, 0, [](lv_event_t*) { showPage(pageDirectInbox); });
+  makeSystemTile(pageOperate, "TX Log", 0, 1, [](lv_event_t*) { showPage(pageTxHistory); });
   lblMsgPublic = makeDashboardLabel(pageOperate, 6, 152, 228, 34);
-  lblMsgFamily = makeDashboardLabel(pageOperate, 6, 192, 228, 34);
-  lblMsgDirect = makeDashboardLabel(pageOperate, 6, 232, 228, 34);
+  lblMsgDirect = makeDashboardLabel(pageOperate, 6, 192, 228, 34);
 
   makePageTitle(pageDiagnose, "Health");
   makePageScrollable(pageDiagnose);
@@ -1592,8 +1641,8 @@ static void buildScreenUi() {
   styleBoundedLabel(lblPublicChannelStats, SCREEN_W - 12, COLOR_MUTED);
   lv_obj_align(lblPublicChannelStats, LV_ALIGN_TOP_LEFT, 2, 24);
 
-  taPublicChat = makeReadonlyText(pagePublicChat, 48, 138);
-  lv_textarea_set_text(taPublicChat, "No public chat yet");
+  taPublicChat = makeChatView(pagePublicChat, 48, 138);
+  setChatTextNewest(taPublicChat, "No public chat yet",true);
   taPublicInput = lv_textarea_create(pagePublicChat);
   lv_obj_set_size(taPublicInput, SCREEN_W - 80, 38);
   lv_obj_align(taPublicInput, LV_ALIGN_TOP_LEFT, 6, 192);
@@ -1617,50 +1666,14 @@ static void buildScreenUi() {
   lv_obj_center(publicSendLbl);
   lv_obj_move_foreground(publicSendBtn);
 
-  lblPrivateChatTitle = makePageTitle(pagePrivateChat, "Channel 1 Chat");
-  lblPrivateChannelStats = lv_label_create(pagePrivateChat);
-  setReadoutText(lblPrivateChannelStats, "Ch 1");
-  styleBoundedLabel(lblPrivateChannelStats, SCREEN_W - 12, COLOR_MUTED);
-  lv_obj_align(lblPrivateChannelStats, LV_ALIGN_TOP_LEFT, 2, 24);
-
-  taFamilyChat = makeReadonlyText(pagePrivateChat, 48, 138);
-  lv_textarea_set_text(taFamilyChat, "No secondary chat yet");
-  taFamilyInput = lv_textarea_create(pagePrivateChat);
-  lv_obj_set_size(taFamilyInput, SCREEN_W - 80, 38);
-  lv_obj_align(taFamilyInput, LV_ALIGN_TOP_LEFT, 6, 192);
-  styleDarkTextArea(taFamilyInput);
-  lv_textarea_set_one_line(taFamilyInput, true);
-  lv_textarea_set_max_length(taFamilyInput, 233);
-  lv_textarea_set_placeholder_text(taFamilyInput, "Channel message");
-  lv_textarea_set_text(taFamilyInput, "");
-  lv_obj_add_event_cb(taFamilyInput, inputEvent, LV_EVENT_ALL, nullptr);
-
-  lv_obj_t* privateSendBtn = lv_btn_create(pagePrivateChat);
-  lv_obj_set_size(privateSendBtn, 56, 38);
-  lv_obj_align(privateSendBtn, LV_ALIGN_TOP_RIGHT, -6, 192);
-  styleDarkObject(privateSendBtn, COLOR_ACTION, 0x04192E);
-  lv_obj_set_style_shadow_width(privateSendBtn, 0, 0);
-  lv_obj_add_event_cb(privateSendBtn, [](lv_event_t*) { sendFromInput(taFamilyInput, privateChannelIndex >= 0 ? privateChannelIndex : 1); }, LV_EVENT_CLICKED, nullptr);
-  lv_obj_add_flag(privateSendBtn, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_t* privateSendLbl = lv_label_create(privateSendBtn);
-  lv_label_set_text(privateSendLbl, "Send");
-  lv_obj_set_style_text_color(privateSendLbl, lv_color_hex(0x04192E), 0);
-  lv_obj_center(privateSendLbl);
-  lv_obj_move_foreground(privateSendBtn);
-
-  lblPrivateChannelHint = lv_label_create(pagePrivateChat);
-  setReadoutText(lblPrivateChannelHint, "Radio ch: not loaded");
-  styleBoundedLabel(lblPrivateChannelHint, SCREEN_W - 12, COLOR_MUTED);
-  lv_obj_align(lblPrivateChannelHint, LV_ALIGN_TOP_LEFT, 2, 232);
-
   makePageTitle(pageDirectInbox, "Conversations");
   lv_obj_set_height(makeSmallButton(pageDirectInbox, "New conversation", 4, 28, 222, [](lv_event_t*) { openDirectConversation(0); }), 36);
   directInboxList = lv_list_create(pageDirectInbox);
   lv_obj_set_pos(directInboxList, 4, 72); lv_obj_set_size(directInboxList, 222, 176);
   styleDarkObject(directInboxList, COLOR_BG); UiScroll::vertical(directInboxList);
   directThreadTitle = makePageTitle(pageDirectChat, "Direct Messages");
-  taDirectChat = makeReadonlyText(pageDirectChat, 22, 132);
-  lv_textarea_set_text(taDirectChat, "No direct messages yet");
+  taDirectChat = makeChatView(pageDirectChat, 22, 132);
+  setChatTextNewest(taDirectChat, "No direct messages yet",true);
   taDirectTo = lv_textarea_create(pageDirectChat);
   lv_obj_set_size(taDirectTo, SCREEN_W - 12, 34);
   lv_obj_align(taDirectTo, LV_ALIGN_TOP_LEFT, 6, 158);

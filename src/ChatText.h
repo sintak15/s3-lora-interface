@@ -23,25 +23,38 @@ constexpr bool format(char* out, size_t capacity, const char* input) {
   out[0] = 0;
   if (!input) return true;
   size_t used = 0;
+  const char* color = nullptr;
   bool colored = false;
-  for (size_t i = 0; input[i]; ++i) {
-    if (i == 0 || input[i - 1] == '\n') {
-      Direction kind = direction(input + i);
-      if (kind != Direction::Continuation) {
-        if (used + (colored ? 9 : 8) + 2 >= capacity) return false;
-        if (colored) out[used++] = '#';
-        const char* color = kind == Direction::Mine ? "#85BFFF " : "#F4F8FF ";
-        for (size_t j = 0; j < 8; ++j) out[used++] = color[j];
-        colored = true;
-      }
+  auto append = [&](const char* value) constexpr {
+    for(size_t j=0;value[j];++j) {
+      if(used+1>=capacity) return false;
+      out[used++]=value[j];out[used]=0;
     }
-    if (used + (input[i] == '#' ? 2 : 1) + (colored ? 1 : 0) >= capacity) return false;
-    out[used++] = input[i];
-    if (input[i] == '#') out[used++] = '#';
-    out[used] = 0;
+    return true;
+  };
+  for(size_t i=0;input[i];++i) {
+    if(i==0 || input[i-1]=='\n') {
+      const Direction kind=direction(input+i);
+      if(kind!=Direction::Continuation) color=kind==Direction::Mine ? "#85BFFF " : "#F4F8FF ";
+      if(color) { if(!append(color)) return false;colored=true; }
+    }
+    if(input[i]=='\n') {
+      // End the command BEFORE the line break. Adjacent closing/opening '#'
+      // are LVGL's literal-hash escape, not two independent commands.
+      if(colored && !append("#")) return false;
+      colored=false;
+      if(!append("\n")) return false;
+    } else if(input[i]=='#') {
+      // Escape literal hashes outside any active recolor command, then resume.
+      if(colored && !append("#")) return false;
+      if(!append("##")) return false;
+      if(color) { if(!append(color)) return false;colored=true; }
+    } else {
+      if(used+1>=capacity) return false;
+      out[used++]=input[i];out[used]=0;
+    }
   }
-  if (colored) out[used++] = '#';
-  out[used] = 0;
+  if(colored && !append("#")) return false;
   return true;
 }
 } // namespace ChatText

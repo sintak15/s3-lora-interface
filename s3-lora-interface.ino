@@ -66,6 +66,8 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include "src/tests/SampleVariationTests.h"
 #include "src/tests/LogRotationTests.h"
 #include "src/tests/ChatTextTests.h"
+#include "src/tests/EmojiTextTests.h"
+#include "src/tests/CentralTimeTests.h"
 #include "src/tests/MapTileCacheTests.h"
 #include "src/tests/TileUploadTests.h"
 #include "src/tests/MapNavigationTests.h"
@@ -85,6 +87,8 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 #include "src/firmware/Runtime.inc"
 #include "src/firmware/Storage.inc"
+#include "src/firmware/Clock.inc"
+#include "src/firmware/Emoji.inc"
 #include "src/firmware/DirectMessages.inc"
 #include "src/firmware/Gps.inc"
 #include "src/firmware/Environment.inc"
@@ -138,11 +142,6 @@ void setup() {
     prefs.putUChar("toneProfile", 0);
     prefs.putBool("toneCleanV93", true);
   }
-#if ONE_TIME_CHANNEL_PROVISION
-  channelProvisionDone = prefs.getBool(CHANNEL_PROVISION_PREF_KEY, false);
-  channelProvisionStep = 0;
-  nextChannelProvisionMs = millis() + CHANNEL_PROVISION_BOOT_DELAY_MS;
-#endif
   // Retire the voltage-derived percentage trim; the fuel gauge owns SOC.
   if (prefs.isKey("batTrim10")) prefs.remove("batTrim10");
   localBattery.savedDischargeRate = prefs.getFloat("batRateV1", 0);
@@ -165,7 +164,9 @@ void setup() {
     prefs.putUInt("batCycleId", batteryCycle.session);
   }
   strlcpy(batteryCycle.status, "Continuous logging; waiting for SD", sizeof(batteryCycle.status));
+  if(prefs.isKey("chanProv2")) prefs.remove("chanProv2");
   loadInterfaceSettings();
+  initCentralClock();
   applyFontMode();
   Serial.println("[boot] init screen");
   initScreen();
@@ -173,15 +174,13 @@ void setup() {
   initToneAudio();
   Serial.println("[boot] init sd");
   initSdStorage();
+  initEmojiAssets();
   initDirectMessages();
   initGames();
 
   char bootLine[96];
   snprintf(bootLine, sizeof(bootLine), "[boot] %s starting\n", interfaceDeviceName);
   appendLine(eventLog, LOG_SIZE, bootLine);
-#if ONE_TIME_CHANNEL_PROVISION
-  appendLine(eventLog, LOG_SIZE, channelProvisionDone ? "[provision] already completed\n" : "[provision] queued for Public/Family channel setup\n");
-#endif
   copyPreferenceString("wifiSsid", wifiLocalSsid, sizeof(wifiLocalSsid), "");
   copyPreferenceString("wifiPass", wifiLocalPass, sizeof(wifiLocalPass), "");
   if (taWifiSsid) lv_textarea_set_text(taWifiSsid, wifiLocalSsid);
@@ -211,13 +210,13 @@ void setup() {
 
 void loop() {
   pollLocalGps();
+  serviceCentralClock();
   serviceEnvironment();
   serviceUsbSerialCommands();
   pollLoRa();
   serviceRadioApiKeepalive();
   serviceConfigRequests();
   serviceGpsRelay();
-  serviceOneTimeChannelProvision();
   if (wifiEnabled) server.handleClient();
   serviceSdDownload();
   if (otaRestartPending && (int32_t)(millis() - otaRestartAtMs) >= 0) {

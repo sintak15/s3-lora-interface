@@ -9,6 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, '../src/WebUi.h'), 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 // Compile the entire UI script, including handlers that are not exercised below.
 new vm.Script(script);
+assert(!html.includes('id="chatFamilyTitle"') && !html.includes('id="familyChatLog"'), 'Family chat is absent from the active UI');
 
 function element() {
   return {
@@ -38,6 +39,10 @@ const context = vm.createContext({
 });
 // Do not start polling while installing the script in the fake browser.
 vm.runInContext(script.replace(/\nrefresh\(\);\s*$/, '\n'), context);
+assert.equal(vm.runInContext("centralChatTimes('[2026-03-08 07:59:59Z] [me] before\\n[2026-03-08 08:00:00Z] [me] after')",context),
+  '[2026-03-08 01:59:59 CST] [me] before\n[2026-03-08 03:00:00 CDT] [me] after');
+assert.equal(vm.runInContext("centralChatTimes('[2026-11-01 06:59:59Z] [me] before\\n[2026-11-01 07:00:00Z] [me] after')",context),
+  '[2026-11-01 01:59:59 CDT] [me] before\n[2026-11-01 01:00:00 CST] [me] after');
 
 async function testRendering() {
   const attack = '<img src=x onerror="alert(1)">';
@@ -57,6 +62,11 @@ async function testRendering() {
   await vm.runInContext('refresh()', context);
   assert(elements.configRef.innerHTML.includes('&lt;img'));
   assert(elements.channelRef.innerHTML.includes('&lt;img'));
+  elements.chatChannel.options=[];
+  vm.runInContext("currentChannels=[{index:0,name:'Public',role:'PRIMARY',enabled:true},{index:1,name:'Family',role:'SECONDARY',enabled:true}];updateChatChannels({});",context);
+  assert.deepEqual(elements.chatChannel.options.map(o=>o.value),['ch:0'],'Stale Family config cannot add a chat destination');
+  context.fixtureChannels=status.channels;elements.chatChannel.options=[];
+  vm.runInContext('currentChannels=fixtureChannels;updateChatChannels({});',context);
   for (const id of ['stats', 'firmwareStats', 'storageStats', 'configRef', 'diagStats', 'packetStats', 'channelRef', 'txHistoryBody']) {
     assert(!elements[id].innerHTML.includes('<img'), `${id} must escape dynamic HTML`);
   }

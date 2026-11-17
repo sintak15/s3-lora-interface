@@ -7,12 +7,14 @@ v0.1.104 adds bundled Material Symbols Rounded to card headers and navigation,
 with a separate unread-count badge. Icons retain the cards' visible labels.
 The heading introduces a status overview, with a full-width radio card, two
 larger battery/node readings, and a full-width message preview. Cards share
-the same surface, border, corner radius, chevron and press feedback. Messages
-does not receive a separate accent treatment.
+the same surface, border, corner radius, chevron and press feedback. v0.1.114
+adds subtle blue gradients and category icon accents, including a violet
+Messages icon. Color emoji render in the message preview. The status clock
+uses Central time and switches automatically between CST and CDT.
 
 Radio state is a short label (Waiting, Connected, Quiet or No response) with a
 separate last-heard age. Battery percentage has a small charge-level bar and a
-separate fuel-gauge or low-battery hint. Missing fuel-gauge readings
+separate cell-voltage or low-battery hint. Missing fuel-gauge readings
 show `--` and hide the bar. The node card counts known nodes and reports GPS
 readiness only for a fresh local fix. Message previews remain bounded with an
 ellipsis, with unread count shown separately when present. The MAX17048 supplies ModelGauge percentage and cell voltage. Charging status

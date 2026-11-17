@@ -1,0 +1,7 @@
+Noto Emoji image resources, Copyright Google LLC.
+Source: https://github.com/googlefonts/noto-emoji
+Pinned revision: 99701e07d3d1fe1bdbcdb14964547f0fd592966f
+The upstream README licenses tools and most image resources under Apache-2.0.
+Upstream font OFL, graphics Apache, and flag notices are included here.
+Unicode data: Unicode 17.0, Copyright Unicode, Inc.; see Unicode-LICENSE.txt.
+Images are resized and encoded as RGB565 plus alpha for the CYD display.

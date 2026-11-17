@@ -97,14 +97,25 @@ of an ambiguous abbreviation. Settings that change retention must say so and
 remain separate from the automatic measurement status. This is the standing
 labeling preference for future interface changes.
 
-Public, secondary-channel and direct-message histories use light blue
+Public and direct-message histories use light blue
 (`#85BFFF`) for this device's messages and white (`#F4F8FF`) for messages from
 other devices. A visible web legend explains the colors, and persisted sender
 labels remain readable without color. New incoming entries are marked `from`
 and outgoing/local-echo entries use `me`, based on the actual node direction.
 A remote node named `me` is still an incoming entry. Multiline content remains
-part of its original message, and literal HTML/LVGL color commands are escaped.
+part of its original message. Web content is HTML-escaped; CYD message cards
+disable recolor commands so literal hashes and wrapped lines remain readable.
 Raw SD message logs keep plain text; colors are applied only while displaying.
+
+v0.1.114 removes the dedicated Family page, web panel, send aliases and automatic
+channel provisioning. The installed Heltec's former Family channel is disabled
+with its settings/key cleared. Archived secondary-channel SD logs are retained.
+The generic radio channel editor remains available.
+
+The CYD renders the Unicode 17 color emoji pack from SD, with gradients, category
+icon accents and stronger press feedback. Chat timestamps are displayed in
+`America/Chicago` time with automatic CST/CDT changes; raw logs and API chat text
+remain UTC. See [emoji assets and Central time](CYD_COLOR_EMOJI.md).
 
 ## CYD label/value colors
 

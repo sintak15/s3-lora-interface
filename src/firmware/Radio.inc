@@ -884,14 +884,11 @@ static bool isRecentLocalEcho(uint8_t channel, uint32_t to, const uint8_t* text,
 
 static void formatChatTimestamp(char* out, size_t outSize) {
   if (!out || outSize == 0) return;
-  if (localGps.date.isValid() && localGps.time.isValid()) {
+  const uint32_t utc=currentUtcEpoch();
+  if (utc) {
+    const auto stamp=CentralTime::parts(utc);
     snprintf(out, outSize, "%04d-%02d-%02d %02d:%02d:%02dZ",
-             localGps.date.year(),
-             localGps.date.month(),
-             localGps.date.day(),
-             localGps.time.hour(),
-             localGps.time.minute(),
-             localGps.time.second());
+             int(stamp.year),int(stamp.month),int(stamp.day),int(stamp.hour),int(stamp.minute),int(stamp.second));
     return;
   }
 
@@ -1760,78 +1757,6 @@ static bool sendHeltecChannelConfig(uint8_t index, const String& role, const Str
   bool ok = sendLocalAdmin(admin);
   appendLine(eventLog, LOG_SIZE, ok ? "[local] Heltec channel config sent\n" : "[local] Heltec channel config failed\n");
   return ok;
-}
-
-static bool sendChannelProvisionStep(uint8_t step) {
-  if (step == 0) return sendHeltecLoraConfig("US", "MEDIUM_FAST", 3, 30);
-  if (step == 1) {
-    return sendHeltecChannelConfig(PUBLIC_CHANNEL_INDEX,
-                                   "PRIMARY",
-                                   CHANNEL_PROVISION_PUBLIC_NAME,
-                                   "default",
-                                   false,
-                                   false,
-                                   -1);
-  }
-  if (step == 2) {
-    return sendHeltecChannelConfig(1,
-                                   "SECONDARY",
-                                   CHANNEL_PROVISION_FAMILY_NAME,
-                                   CHANNEL_PROVISION_FAMILY_PSK,
-                                   false,
-                                   false,
-                                   -1);
-  }
-  if (step >= 3 && step <= 8) {
-    return sendHeltecChannelConfig((uint8_t)(step - 1),
-                                   "DISABLED",
-                                   "",
-                                   "",
-                                   false,
-                                   false,
-                                   -1);
-  }
-  if (step == 9) return sendHeltecCommit();
-  if (step == 10) return sendConfigRequest();
-  return false;
-}
-
-static void serviceOneTimeChannelProvision() {
-#if ONE_TIME_CHANNEL_PROVISION
-  if (channelProvisionDone) return;
-  uint32_t now = millis();
-  if ((int32_t)(now - nextChannelProvisionMs) < 0) return;
-  if (channelProvisionStep == 0 && stats.myNodeNum == 0 && now < 30000) {
-    nextChannelProvisionMs = now + 1000;
-    return;
-  }
-
-  if (channelProvisionStep == 0) {
-    appendLine(eventLog, LOG_SIZE, "[provision] applying Public and Family channel set\n");
-  }
-
-  bool ok = sendChannelProvisionStep(channelProvisionStep);
-  char line[112];
-  snprintf(line, sizeof(line), "[provision] step %u %s\n",
-           (unsigned)channelProvisionStep,
-           ok ? "sent" : "failed");
-  appendLine(eventLog, LOG_SIZE, line);
-
-  if (!ok) {
-    nextChannelProvisionMs = now + CHANNEL_PROVISION_RETRY_MS;
-    return;
-  }
-
-  if (channelProvisionStep >= CHANNEL_PROVISION_FINAL_STEP) {
-    prefs.putBool(CHANNEL_PROVISION_PREF_KEY, true);
-    channelProvisionDone = true;
-    appendLine(eventLog, LOG_SIZE, "[provision] complete; Public/Family saved\n");
-    return;
-  }
-
-  channelProvisionStep++;
-  nextChannelProvisionMs = now + CHANNEL_PROVISION_STEP_MS;
-#endif
 }
 
 static void updateTelemetry(uint32_t from, const meshtastic_Data& data) {

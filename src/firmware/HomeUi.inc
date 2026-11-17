@@ -6,7 +6,7 @@ static lv_obj_t* homeLabel(lv_obj_t* parent, const char* text, int x, int y, int
   lv_obj_set_pos(label, x, y);
   lv_obj_set_width(label, width);
   lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-  lv_obj_set_style_text_font(label, font, 0);
+  lv_obj_set_style_text_font(label, emojiFont(font), 0);
   lv_obj_set_height(label, font->line_height);
   lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
   lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE);
@@ -23,6 +23,10 @@ static lv_obj_t* homeCard(const char* title, UiIcons::Id iconId, int x, int y, i
   lv_obj_set_style_bg_color(card, lv_color_hex(0x1C3C60), LV_STATE_PRESSED);
   lv_obj_set_style_border_color(card, lv_color_hex(0x6596C9), LV_STATE_PRESSED);
   lv_obj_set_style_shadow_width(card, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_bg_grad_color(card,lv_color_hex(0x18334E),0);
+  lv_obj_set_style_bg_grad_dir(card,LV_GRAD_DIR_VER,0);
+  lv_obj_set_style_outline_color(card,lv_color_hex(0x09172A),0);
+  lv_obj_set_style_outline_width(card,1,0);
   lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_event_cb(card, action, LV_EVENT_CLICKED, nullptr);
   auto* label = homeLabel(card, title, 31, 6, width - 55, &montserrat_11, COLOR_ACCENT);
@@ -58,7 +62,7 @@ static void buildHomeUi() {
   homePowerBar = lv_bar_create(battery); lv_obj_set_pos(homePowerBar, 9, 65); lv_obj_set_size(homePowerBar, 84, 2);
   lv_bar_set_range(homePowerBar, 0, 100); lv_bar_set_value(homePowerBar, 0, LV_ANIM_OFF);
   lv_obj_set_style_bg_color(homePowerBar, lv_color_hex(0x294766), LV_PART_MAIN);
-  lv_obj_set_style_bg_color(homePowerBar, lv_color_hex(0x65B0FF), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(homePowerBar, lv_color_hex(0x63D8B0), LV_PART_INDICATOR);
   lv_obj_clear_flag(homePowerBar, LV_OBJ_FLAG_CLICKABLE);
 
   auto* mesh = homeCard("NODES", UiIcons::Id::Nodes, 119, 118, 105, 70, [](lv_event_t*) { refreshNodeList(true); showPage(pageNodes); });

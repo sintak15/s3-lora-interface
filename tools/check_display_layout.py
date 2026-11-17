@@ -56,7 +56,7 @@ if args.screen:
     raise SystemExit(bool(result['issueCount']))
 else:
     screens = ['home','menu','messages','health','nodes','node-detail','mesh-health','packets','delivery',
-               'public','secondary','direct','message-test','map','coverage','system','interface','serial',
+               'public','direct','message-test','map','coverage','system','interface','serial',
                'radio','gps','gps-config','gps-advanced','wifi','wifi-stats','wifi-connect','wifi-scan',
                'display','sound','battery','power-logs','games','pets','pet','pet-care','gameboy','gameboy-player','conversations']
     results = []

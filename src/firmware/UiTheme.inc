@@ -1,7 +1,18 @@
 // Shared visual treatment. Icon children are decorative and never catch touch.
 #include "../UiIcons.h"
 
-static lv_obj_t* makeThemeIcon(lv_obj_t* parent, UiIcons::Id id, unsigned size=20, uint32_t color=COLOR_ACCENT) {
+static uint32_t themeIconColor(UiIcons::Id id) {
+  switch(id) {
+    case UiIcons::Id::Battery: return 0x63D8B0;
+    case UiIcons::Id::Map: case UiIcons::Id::Gps: return 0x63D5DD;
+    case UiIcons::Id::Messages: return 0xB3A0FF;
+    case UiIcons::Id::Wifi: return 0xE8BC74;
+    case UiIcons::Id::Radio: case UiIcons::Id::Nodes: return 0x79BDFF;
+    default: return COLOR_ACCENT;
+  }
+}
+static lv_obj_t* makeThemeIcon(lv_obj_t* parent, UiIcons::Id id, unsigned size=20, uint32_t color=UINT32_MAX) {
+  if(color==UINT32_MAX) color=themeIconColor(id);
   auto* icon = lv_img_create(parent);
   lv_img_set_src(icon, UiIcons::image(id, size));
   lv_obj_set_style_img_recolor(icon, lv_color_hex(color), 0);
@@ -60,6 +71,8 @@ static void styleThemeControl(lv_obj_t* object) {
   lv_obj_set_style_radius(object,10,0);
   lv_obj_set_style_bg_color(object,lv_color_hex(0x20476E),LV_STATE_PRESSED);
   lv_obj_set_style_border_color(object,lv_color_hex(0x6596C9),LV_STATE_PRESSED);
+  lv_obj_set_style_bg_grad_color(object,lv_color_hex(0x2C5C80),LV_STATE_PRESSED);
+  lv_obj_set_style_translate_y(object,1,LV_STATE_PRESSED);
   lv_obj_set_style_shadow_width(object,0,LV_STATE_PRESSED);
   lv_obj_set_style_transition(object,&transition,LV_STATE_DEFAULT);
   lv_obj_set_style_transition(object,&transition,LV_STATE_PRESSED);

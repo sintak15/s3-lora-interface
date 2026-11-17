@@ -382,17 +382,6 @@ struct MapRenderResult {
 
 static constexpr int8_t PUBLIC_CHANNEL_INDEX = 0;
 static constexpr uint32_t BROADCAST_ADDR = 0xFFFFFFFFUL;
-#ifndef ONE_TIME_CHANNEL_PROVISION
-#define ONE_TIME_CHANNEL_PROVISION 0
-#endif
-static const char* CHANNEL_PROVISION_PREF_KEY = "chanProv2";
-static const char* CHANNEL_PROVISION_PUBLIC_NAME = "MediumFast";
-static const char* CHANNEL_PROVISION_FAMILY_NAME = "Family";
-static const char* CHANNEL_PROVISION_FAMILY_PSK = "0x66e38d5a81f3136d16d6d5cc1f872298";
-static constexpr uint32_t CHANNEL_PROVISION_BOOT_DELAY_MS = 8000;
-static constexpr uint32_t CHANNEL_PROVISION_RETRY_MS = 3000;
-static constexpr uint32_t CHANNEL_PROVISION_STEP_MS = 700;
-static constexpr uint8_t CHANNEL_PROVISION_FINAL_STEP = 10;
 static constexpr uint32_t RADIO_API_HEARTBEAT_MS = 30000;
 static constexpr uint32_t RADIO_API_IDLE_RESYNC_MS = 360000;
 static constexpr uint32_t RADIO_API_RESYNC_COOLDOWN_MS = 300000;
@@ -516,9 +505,6 @@ static uint32_t magic2Count = 0;
 static uint32_t streamFrames = 0;
 static uint32_t invalidFrameLengths = 0;
 static uint32_t serialFrameTimeouts = 0;
-static bool channelProvisionDone = false;
-static uint8_t channelProvisionStep = 0;
-static uint32_t nextChannelProvisionMs = 0;
 static bool nodeDetailScrollTopPending = false;
 static uint32_t nodeDetailRenderedNode = 0;
 static char nodeDetailLastText[960] = "";
