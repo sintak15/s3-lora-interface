@@ -2,6 +2,7 @@
 // Sector zero of that device is the existing FAT32 boot sector. GPT metadata
 // is outside the device's address range and cannot be written by its callbacks.
 #include "../SdGpt.h"
+#include "../SdIntegrity.h"
 #include <driver/sdmmc_host.h>
 #include <sdmmc_cmd.h>
 #include <diskio_impl.h>
@@ -23,6 +24,25 @@ static uint32_t first = 0, sectors = 0;
 static uint32_t headerCrc = 0, tableCrc = 0;
 static uint32_t metadataCrc = 0, tableBytes = 0;
 static uint64_t primaryTable = 0, backupHeader = 0, backupTable = 0;
+static SdIntegrity::Volume volume;
+static uint8_t* transferWork = nullptr;
+static uint8_t* transferVerify = nullptr;
+static SemaphoreHandle_t transferMutex = nullptr;
+struct CardIO {
+  void idle() { delay(1); }
+  bool read(uint8_t* data, uint64_t sector, uint32_t count) { return sdmmc_read_sectors(&card, data, sector, count) == ESP_OK; }
+  bool write(const uint8_t* data, uint64_t sector, uint32_t count) { return sdmmc_write_sectors(&card, data, sector, count) == ESP_OK; }
+};
+static void reportFault() {
+  if (!volume.health.writeProtected) return;
+  sdStorage.writeProtected = true;
+  strlcpy(sdStorage.integrityStatus, SdIntegrity::faultText(volume.health.fault), sizeof(sdStorage.integrityStatus));
+  strlcpy(sdStorage.status, "read-only: SD integrity fault", sizeof(sdStorage.status));
+}
+static bool checkFatCopies() {
+  CardIO io;
+  return volume.checkFat(io, transferWork, transferVerify);
+}
 static esp_err_t checksumMetadata(uint32_t& checksum) {
   auto* buffer = (uint8_t*)heap_caps_malloc(512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   if (!buffer) return ESP_ERR_NO_MEM;
@@ -38,21 +58,35 @@ static esp_err_t checksumMetadata(uint32_t& checksum) {
   }
   heap_caps_free(buffer); checksum = crc ^ 0xffffffffU; return result;
 }
-static DSTATUS status(BYTE pdrv) { return cardReady && pdrv == drive ? 0 : STA_NOINIT; }
+static DSTATUS status(BYTE pdrv) { return cardReady && pdrv == drive ? (volume.health.writeProtected ? STA_PROTECT : 0) : STA_NOINIT; }
 static DRESULT read(BYTE pdrv, BYTE* data, uint32_t sector, UINT count) {
-  if (status(pdrv)) return RES_NOTRDY;
-  if (!SdGpt::inside(sector, count, sectors)) return RES_PARERR;
-  return sdmmc_read_sectors(&card, data, uint64_t(first) + sector, count) == ESP_OK ? RES_OK : RES_ERROR;
+  if (status(pdrv) & STA_NOINIT) return RES_NOTRDY;
+  if (xSemaphoreTake(transferMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return RES_NOTRDY;
+  CardIO io;
+  const bool ok = volume.read(io, data, sector, count, transferWork);
+  reportFault(); xSemaphoreGive(transferMutex);
+  return ok ? RES_OK : RES_ERROR;
 }
 static DRESULT write(BYTE pdrv, const BYTE* data, uint32_t sector, UINT count) {
-  if (status(pdrv)) return RES_NOTRDY;
-  if (!SdGpt::inside(sector, count, sectors)) return RES_PARERR;
-  return sdmmc_write_sectors(&card, data, uint64_t(first) + sector, count) == ESP_OK ? RES_OK : RES_ERROR;
+  if (status(pdrv) & STA_NOINIT) return RES_NOTRDY;
+  if (xSemaphoreTake(transferMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return RES_NOTRDY;
+  const bool protectedBefore = volume.health.writeProtected;
+  CardIO io;
+  const bool ok = volume.write(io, data, sector, count, transferWork, transferVerify);
+  reportFault(); xSemaphoreGive(transferMutex);
+  return ok ? RES_OK : protectedBefore ? RES_WRPRT : RES_ERROR;
 }
 static DRESULT ioctl(BYTE pdrv, BYTE command, void* data) {
-  if (status(pdrv)) return RES_NOTRDY;
+  if (status(pdrv) & STA_NOINIT) return RES_NOTRDY;
   switch (command) {
-    case CTRL_SYNC: return sdmmc_get_status(&card) == ESP_OK ? RES_OK : RES_ERROR;
+    case CTRL_SYNC: {
+      if (xSemaphoreTake(transferMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return RES_NOTRDY;
+      const bool ok = sdmmc_get_status(&card) == ESP_OK;
+      if (!ok) { ++volume.health.writeErrors; volume.health.latch(SdIntegrity::Fault::Write, UINT32_MAX); reportFault(); }
+      const bool protectedNow = volume.health.writeProtected;
+      xSemaphoreGive(transferMutex);
+      return ok && !protectedNow ? RES_OK : RES_ERROR;
+    }
     case GET_SECTOR_COUNT: if (!data) return RES_PARERR; *(LBA_t*)data = sectors; return RES_OK;
     case GET_SECTOR_SIZE: if (!data) return RES_PARERR; *(WORD*)data = 512; return RES_OK;
     case GET_BLOCK_SIZE: if (!data) return RES_PARERR; *(DWORD*)data = 1; return RES_OK;
@@ -69,9 +103,15 @@ static void end() {
   drive = FF_DRV_NOT_USED; cardReady = false;
   if (hostReady) sdmmc_host_deinit();
   hostReady = false; first = sectors = 0;
+  if (transferWork) heap_caps_free(transferWork);
+  if (transferVerify) heap_caps_free(transferVerify);
+  transferWork = transferVerify = nullptr;
+  if (transferMutex) vSemaphoreDelete(transferMutex);
+  transferMutex = nullptr;
 }
 static bool begin(bool oneBit, int frequency, char* reason, size_t reasonSize) {
   end();
+  volume = {};
   headerCrc = tableCrc = metadataCrc = tableBytes = 0;
   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
   host.flags = oneBit ? SDMMC_HOST_FLAG_1BIT : SDMMC_HOST_FLAG_4BIT;
@@ -137,8 +177,26 @@ static bool begin(bool oneBit, int frequency, char* reason, size_t reasonSize) {
           backupTable <= header.last || backupTable >= backupHeader || (tableBytes + 511) / 512 > backupHeader - backupTable) result = ESP_ERR_INVALID_ARG;
     }
   }
+  if (result == ESP_OK) {
+    stage = "FAT32 integrity geometry";
+    result = sdmmc_read_sectors(&card, buffer, first, 1);
+    if (result == ESP_OK && !SdIntegrity::geometry(buffer, sectors, volume.layout)) result = ESP_ERR_NOT_SUPPORTED;
+    volume.first = first; volume.sectors = sectors;
+  }
   if (buffer) heap_caps_free(buffer);
   if (result == ESP_OK) { stage = "GPT metadata fingerprint"; result = checksumMetadata(metadataCrc); }
+  if (result == ESP_OK) {
+    stage = "SD verified transfer buffers";
+    transferWork = (uint8_t*)heap_caps_malloc(SdIntegrity::batchSectors * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    transferVerify = (uint8_t*)heap_caps_malloc(SdIntegrity::batchSectors * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    transferMutex = xSemaphoreCreateMutex();
+    if (!transferWork || !transferVerify || !transferMutex) result = ESP_ERR_NO_MEM;
+  }
+  if (result == ESP_OK) {
+    Serial.println("[sd] checking FAT entries and mirrored allocation tables (read-only)");
+    checkFatCopies(); reportFault();
+    Serial.printf("[sd] FAT integrity: %s\n", SdIntegrity::faultText(volume.health.fault));
+  }
   if (result == ESP_OK) { stage = "FatFs drive allocation"; result = ff_diskio_get_drive(&drive); }
   if (result == ESP_OK) {
     cardReady = true;

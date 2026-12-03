@@ -7,7 +7,7 @@ static bool mapDevicePosition(double& lat, double& lon, char* source, size_t sou
   const NodeRecord* own = stats.myNodeNum ? findNode(stats.myNodeNum) : nullptr;
   if (own && own->hasPosition) {
     lat = own->latitude; lon = own->longitude;
-    snprintf(source, sourceSize, "Device position %lum", (unsigned long)((millis() - own->lastPositionMs) / 60000));
+    snprintf(source, sourceSize, "Device %lum", (unsigned long)((millis() - own->lastPositionMs) / 60000));
     return true;
   }
   if (lastMapLocationValid) {
@@ -20,7 +20,7 @@ static bool mapDevicePosition(double& lat, double& lon, char* source, size_t sou
     snprintf(source, sourceSize, "GPS last %lum", (unsigned long)((millis() - gpsStats.lastUpdateMs) / 60000));
     return true;
   }
-  strlcpy(source, "Waiting for location", sourceSize);
+  strlcpy(source, "Finding GPS", sourceSize);
   return false;
 }
 
@@ -40,7 +40,7 @@ static void refreshMapUi() {
   const NodeRecord* selected = mapCenterMode == MAP_CENTER_SELECTED_NODE ? findNode(selectedNodeNum) : nullptr;
   if (selected && selected->hasPosition) {
     if (!mapView.manual) { lat = selected->latitude; lon = selected->longitude; located = true; }
-    snprintf(source, sizeof(source), "Node position %lum", (unsigned long)((millis() - selected->lastPositionMs) / 60000));
+    snprintf(source, sizeof(source), "Node %lum", (unsigned long)((millis() - selected->lastPositionMs) / 60000));
   }
   if (mapView.manual && mapView.hasCenter) {
     lat = mapView.center.lat; lon = mapView.center.lon; located = true;
@@ -51,8 +51,8 @@ static void refreshMapUi() {
     if (!mapView.follow) mapView.manual = true;
   }
   char status[80];
-  if (selected && !selected->hasPosition) strlcpy(status, "Selected node has no GPS", sizeof(status));
-  else snprintf(status, sizeof(status), "%s | %s", source, mapView.follow ? "Following" : "Paused");
+  if (selected && !selected->hasPosition) strlcpy(status, "No node GPS\nPaused", sizeof(status));
+  else snprintf(status, sizeof(status), "%s\n%s", source, mapView.follow ? "Following" : "Paused");
   setReadoutText(lblMapStats, status);
   for (auto* dot : mapDots) if (dot) lv_obj_add_flag(dot, LV_OBJ_FLAG_HIDDEN);
 
@@ -88,9 +88,10 @@ static void refreshMapUi() {
   updateMapCoverageUi();
   if (notice) {
     lv_label_set_text(lblMapNotice, notice);
-    lv_obj_center(lblMapNotice);
+    lv_obj_align(lblMapNotice, LV_ALIGN_LEFT_MID, 8, -10);
     lv_obj_clear_flag(lblMapNotice, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(lblMapNotice);
   } else lv_obj_add_flag(lblMapNotice, LV_OBJ_FLAG_HIDDEN);
+  if (mapChrome) lv_obj_move_foreground(mapChrome);
   clearUiDirty(UI_DIRTY_MAP);
 }

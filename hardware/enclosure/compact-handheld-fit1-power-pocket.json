@@ -1,0 +1,44 @@
+{
+  "part": "pocket",
+  "filename": "compact-handheld-fit1-power-pocket.stl",
+  "source": "enclosure_compact_hidden_heltec.scad",
+  "source_sha256": "380951a9e7c78d708579b2f44a47a62e64fdc237452aa6c1ff3cbed07f2b4f49",
+  "sha256": "c14ca7743fbd655885a883a3d89110c287884c76da4ed7139bc41bdc6bb4e3c7",
+  "triangles": 1544,
+  "closed_consistently_wound": true,
+  "connected_components": 1,
+  "bounds_mm": [
+    [
+      -5.722046125811175e-07,
+      0.0,
+      0.0
+    ],
+    [
+      78.79998779296875,
+      50.0,
+      13.5
+    ]
+  ],
+  "size_mm": [
+    78.8,
+    50.0,
+    13.5
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 12730.4,
+      "bed_contact_mm2": 3125.754
+    }
+  ],
+  "case_mm": [
+    84,
+    130,
+    38
+  ],
+  "maximum_depth_mm": 51.5,
+  "physical_fit_verified": false,
+  "hardware_plastic_intersection_empty": true,
+  "shell_intersection_empty": true,
+  "hardware_check_shrink_mm": 0.02,
+  "joint_check_separation_mm": 0.02
+}

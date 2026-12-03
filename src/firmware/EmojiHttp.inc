@@ -9,7 +9,7 @@ static const char* emojiUploadMessage="No asset upload";
 static const char* EMOJI_UPLOAD_PATH="/s3-lora/assets/emoji17.upload";
 static void cancelEmojiUpload() {
   if(emojiUploadFile) emojiUploadFile.close();emojiUploadActive=false;
-  SdLock lock(50);if(lock && sdStorage.available) sdCardFilesystem().remove(EMOJI_UPLOAD_PATH);
+  SdLock lock(50);if(lock && sdWritesAllowed()) sdCardFilesystem().remove(EMOJI_UPLOAD_PATH);
 }
 static void handleEmojiUpload() {
   if(!server.authenticate(webUiUser,webUiPass) || usingDefaultWebCredentials()) return;
@@ -17,7 +17,7 @@ static void handleEmojiUpload() {
   if(upload.status==UPLOAD_FILE_START) {
     cancelEmojiUpload();emojiUploadCode=400;emojiUploadMessage="Invalid emoji pack";
     emojiUploadBytes=0;emojiUploadCrc=0xffffffffU;memset(emojiUploadHeader,0,sizeof(emojiUploadHeader));
-    if(!sdStorage.available || usbTileUploadActive() || usbSdExportActive() || gameUploadActive) {
+    if(!sdWritesAllowed() || usbTileUploadActive() || usbSdExportActive() || gameUploadActive) {
       emojiUploadCode=409;emojiUploadMessage="SD unavailable or another transfer is active";return;
     }
     SdLock lock(100);if(!lock) {emojiUploadCode=409;emojiUploadMessage="SD busy";return;}

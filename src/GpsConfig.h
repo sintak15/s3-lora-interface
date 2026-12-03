@@ -53,7 +53,7 @@ constexpr const char* profileName(Profile profile) {
 }
 constexpr const char* errorText(Error error) {
   switch (error) {
-    case Error::Unsupported: return "Receiver configuration unsupported (ATGM336H receive-only)";
+    case Error::Unsupported: return "Receiver configuration unavailable (receive-only UART)";
     case Error::Busy: return "Receiver busy; wait for completion.";
     case Error::ReadFirst: return "Read receiver settings first.";
     case Error::Invalid: return "Unsupported setting selection.";

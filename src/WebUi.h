@@ -423,7 +423,8 @@ function renderHealth(s){
  renderStatGroup('diagStats',[
   ['Heltec',s.linkHealth||'waiting'],['Last valid response',s.lastRadioResponseSec==null?'never':`${s.lastRadioResponseSec}s ago`],
   ['Battery',s.batteryMeasurementAvailable?`~${s.battery}% · ${s.voltage} V`:'Measurement unavailable'],['Remaining',batteryRuntimeLabel(s)],
-  ['GPS',s.localGpsFreshFix?'Live fix':s.gpsValid?'Last known position':'No fix'],['SD card',s.sdAvailable?'Mounted':s.sdStatus],
+  ['GPS',s.localGpsFreshFix?'Live fix':s.gpsValid?'Last known position':'No fix'],['SD card',s.sdWriteProtected?'Read-only: check card':s.sdAvailable?'Mounted':s.sdStatus],
+  ['SD integrity',s.sdIntegrityStatus||'Not checked'],
   ['Wi-Fi',s.wifiEnabled?`${s.wifiMode} · ${s.ip}`:'Off'],['Power',s.powerState]
  ]);
  renderStatGroup('diagBatteryStats',[

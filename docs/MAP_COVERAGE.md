@@ -1,4 +1,7 @@
-# Offline map coverage (v0.1.87)
+# Offline map coverage
+
+For the later damaged-card incident and recovery, see the
+[December 2, 2026 SD recovery record](SD_CARD_RECOVERY_2026-12-02.md).
 
 The touchscreen keeps the requested zoom separate from the displayed zoom.
 When detailed tiles are missing, it selects the nearest coarser level with a
@@ -6,7 +9,7 @@ complete viewport. If none is complete, it uses the most detailed readable
 partial viewport with a valid center tile. It never selects a level above the
 requested zoom. Missing coverage is shown explicitly.
 
-Tap Coverage between the minus and plus buttons to inspect zooms 10–14 around
+Tap the floating **Z** button to inspect zooms 10–14 around
 the current map center. Each row reports Ready, Partial, Missing, Unreadable or
 Read error and the number of available tiles needed for that viewport. These
 checks inspect installed files, rather than assuming a download plan has been
@@ -18,7 +21,8 @@ actual zoom and center. The requested level remains selected so detailed maps
 return automatically when files become available. Scales use feet and miles on
 both the touchscreen and the browser map.
 
-The background map worker checks at most four paths per level (20 total),
+Since v0.1.121, the 240 x 300 touchscreen map can span six tiles. The background
+map worker checks at most six paths per level (30 total),
 including file size, under the existing SD mutex. Render reads verify that the
 selected files can actually be read. Coverage expires after ten seconds and is
 rechecked when the viewport footprint or storage generation changes. USB tile

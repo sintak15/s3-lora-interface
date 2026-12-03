@@ -7,15 +7,20 @@ static void readTestMapTouch(lv_indev_drv_t*, lv_indev_data_t* data) {
 }
 // No fake positions are written to SD or preferences. Pending test renders are
 // invalidated before normal operation resumes.
-static void runMapNavigationTests() {
+static String mapNavigationTestReport;
+static bool runMapNavigationTests() {
+  mapNavigationTestReport = "";
   if (mapRenderWorkerRunning || mapRenderHasPendingResult() || mapDragging || usbTileUploadActive() || usbSdExportActive()) {
     Serial.println("[test-map] busy; retry when transfers/rendering finish");
-    return;
+    return false;
   }
   auto savedView = mapView;
   auto savedGps = gpsStats;
   auto savedMode = mapCenterMode;
   lv_obj_t* savedPage = currentPage;
+  const uint8_t savedDepth = navigationDepth;
+  lv_obj_t* savedNavigation[8];
+  memcpy(savedNavigation, navigationStack, sizeof(savedNavigation));
   bool savedPending = mapZoomSavePending;
   uint32_t savedSaveAt = mapZoomSaveAtMs;
   bool savedNodeDetail = mapNodeDetailViewActive, savedFocus = mapFocusSelectedNode;
@@ -23,7 +28,11 @@ static void runMapNavigationTests() {
   double savedLat = defaultMapLat, savedLon = defaultMapLon;
   uint32_t savedOwn = stats.myNodeNum;
   bool all = true;
-  auto check = [&all](const char* name, bool ok) { Serial.printf("[test-map] %s: %s\n", name, ok ? "PASS" : "FAIL"); all &= ok; };
+  auto check = [&all](const char* name, bool ok) {
+    Serial.printf("[test-map] %s: %s\n", name, ok ? "PASS" : "FAIL"); all &= ok;
+    if (mapNavigationTestReport.length()) mapNavigationTestReport += ',';
+    mapNavigationTestReport += String("{\"name\":\"") + name + "\",\"passed\":" + (ok ? "true" : "false") + "}";
+  };
   mapNavigationTesting = true;
   mapCenterMode = MAP_CENTER_CURRENT_DEVICE;
   mapNodeDetailViewActive = false;
@@ -38,16 +47,18 @@ static void runMapNavigationTests() {
   lv_area_t area;
   lv_obj_get_coords(pageGps, &area);
   bool layout = !lv_obj_has_flag(pageGps, LV_OBJ_FLAG_SCROLLABLE);
-  for (auto* object : {btnMapZoomOut, btnMapZoomIn, btnMapLocate, btnMapFollow, btnMapCoverage, mapPlot, lblMapStats}) {
+  for (auto* object : {btnMapZoomOut, btnMapZoomIn, btnMapLocate, btnMapFollow, btnMapCoverage, btnMapBack, btnMapHome, mapPlot, lblMapStats}) {
     lv_area_t child;
     lv_obj_get_coords(object, &child);
     layout &= child.x1 >= area.x1 && child.x2 <= area.x2 && child.y1 >= area.y1 && child.y2 <= area.y2;
     if (lv_obj_has_flag(object, LV_OBJ_FLAG_CLICKABLE)) layout &= lv_obj_get_height(object) >= 44;
   }
   check("Map bounds and 44px controls", layout);
+  check("Map fills screen below status bar", lv_obj_get_width(mapPlot) == SCREEN_W && lv_obj_get_height(mapPlot) == SCREEN_H - STATUS_BAR_H && lv_obj_has_flag(navBar, LV_OBJ_FLAG_HIDDEN));
+  check("Transparent chrome passes map gestures", !lv_obj_has_flag(mapChrome, LV_OBJ_FLAG_CLICKABLE) && lv_obj_get_parent(mapLayer) == mapPlot && lv_obj_get_parent(btnMapZoomIn) == mapChrome);
   for (int zoom = 10; zoom <= 14; ++zoom) {
     setMapZoom(zoom, false);
-    char expected[24]; snprintf(expected, sizeof(expected), "Zoom %d\nCoverage", zoom);
+    char expected[24]; snprintf(expected, sizeof(expected), "Z%d", zoom);
     char name[16]; snprintf(name, sizeof(name), "Zoom %d", zoom);
     check(name, mapView.zoom == zoom && strcmp(lv_label_get_text(lblMapZoom), expected) == 0);
   }
@@ -112,14 +123,35 @@ static void runMapNavigationTests() {
     // Position changes are deferred until LVGL runs its layout pass.
     lv_obj_update_layout(mapLayer);
     check("LVGL drag preview moves image", mapDragMoved && lv_obj_get_x(mapLayer) == 60 && lv_obj_get_y(mapLayer) == 20);
+    check("Controls stay fixed during pan", lv_obj_get_x(mapChrome) == 0 && lv_obj_get_y(mapChrome) == 0 && lv_obj_get_x(btnMapZoomIn) == MAP_PLOT_W - 52);
     gestureOk &= mapDragMoved && lv_obj_get_x(mapLayer) == 60 && lv_obj_get_y(mapLayer) == 20;
     testMapTouchState = LV_INDEV_STATE_REL;
     lv_indev_read_timer_cb(pointer->driver->read_timer);
     auto expected = MapNavigation::pan(origin, 14, 60, 20);
     gestureOk &= !mapDragging && !mapView.follow && mapView.manual && fabs(mapView.center.lat - expected.lat) < 1e-9 && fabs(mapView.center.lon - expected.lon) < 1e-9;
+    // A real pointer tap on the floating zoom control must not begin a map drag.
+    setMapZoom(13, false);
+    lv_obj_update_layout(pageGps);
+    const auto beforeTap = mapView.center;
+    lv_area_t zoomBox; lv_obj_get_coords(btnMapZoomIn, &zoomBox);
+    testMapTouchPoint = {(lv_coord_t)((zoomBox.x1 + zoomBox.x2) / 2), (lv_coord_t)((zoomBox.y1 + zoomBox.y2) / 2)};
+    testMapTouchState = LV_INDEV_STATE_PR;
+    lv_indev_read_timer_cb(pointer->driver->read_timer);
+    const bool buttonOnly = !mapDragging;
+    testMapTouchState = LV_INDEV_STATE_REL;
+    lv_indev_read_timer_cb(pointer->driver->read_timer);
+    check("Floating zoom receives touch without panning", buttonOnly && !mapDragging && mapView.zoom == 14 && mapView.center.lat == beforeTap.lat && mapView.center.lon == beforeTap.lon);
     lv_indev_delete(pointer);
   }
   check("LVGL drag gesture pauses following", gestureOk);
+
+  lv_event_send(btnMapCoverage, LV_EVENT_CLICKED, nullptr);
+  check("Coverage restores normal navigation", currentPage == pageMapCoverage && !lv_obj_has_flag(navBar, LV_OBJ_FLAG_HIDDEN));
+  lv_event_send(btnNavBack, LV_EVENT_CLICKED, nullptr);
+  check("Coverage Back restores full map", currentPage == pageGps && lv_obj_has_flag(navBar, LV_OBJ_FLAG_HIDDEN));
+  lv_event_send(btnMapHome, LV_EVENT_CLICKED, nullptr);
+  check("Floating Home exits map", currentPage == pageLauncher && !lv_obj_has_flag(navBar, LV_OBJ_FLAG_HIDDEN));
+  showPage(pageGps, false);
 
   // Fabricate a completed old view: it must never publish after a navigation change.
   if (!mapRenderWorkerRunning && !mapRenderHasPendingResult()) {
@@ -145,10 +177,13 @@ static void runMapNavigationTests() {
   lastMapLocationValid = savedLocationValid;
   defaultMapLat = savedLat; defaultMapLon = savedLon;
   stats.myNodeNum = savedOwn;
+  navigationDepth = savedDepth;
+  memcpy(navigationStack, savedNavigation, sizeof(savedNavigation));
   invalidateMapView();
   showPage(savedPage, false);
   mapNavigationTesting = false;
   updateMapControls();
   Serial.printf("[test-map] complete: %s\n", all ? "PASS" : "FAIL");
+  return all;
 }
 #endif

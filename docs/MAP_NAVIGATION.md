@@ -1,9 +1,35 @@
 # Touchscreen map navigation
 
-Firmware v0.1.86 replaces the two Zoom/Wide presets with individual zoom levels
-10 through 14. The minus/plus buttons are 64 by 44 pixels, the current level is
-shown between them, and buttons disable at the limits. Zoom selection is saved
-to preferences after one second without another change and restored at boot.
+Firmware v0.1.121 gives the map a 240 x 300 pixel canvas below the 20-pixel
+status bar, covering 94% of the display before overlays. The previous canvas
+was 224 x 136. The usual bottom navigation bar is hidden on Map and returns on
+other pages.
+
+Floating controls remain fixed while the image and markers pan:
+
+- **Back** at the upper left returns to the previous page.
+- **Z10–Z14** at the upper right shows the requested zoom. Tap it for detailed
+  coverage at all five levels.
+- **+ / −** on the right change one zoom level; buttons disable at the limits.
+- **Home** at the lower left returns to the launcher.
+- **Follow on/off** at the bottom tracks the device or keeps the view paused.
+- The **location target** at the lower right recenters and enables following.
+
+Every button is at least 44 x 44 pixels. The compact top badge shows the location
+source and Following/Paused state. The scale sits above the lower controls.
+Partial coverage or a coarser displayed zoom appears as a small warning;
+normal complete coverage does not need a permanent banner. Full missing-map,
+loading and location notices leave the controls usable.
+
+| Following, normal text | Paused, larger text |
+| --- | --- |
+| ![CYD map with floating controls](images/map-v121-following.png) | ![CYD map paused with larger text](images/map-v121-paused-readable.png) |
+
+These are actual CYD screen captures using the verification build's public
+St. Paul city-center fixture. The demonstration position is not saved.
+
+Zoom selection is saved to preferences after one second without another change
+and restored at boot.
 
 Drag the map to explore. The image and its markers move together during the
 gesture; on release the new center is calculated in Web Mercator coordinates
@@ -18,9 +44,10 @@ A distance scale in feet and miles uses the displayed tile zoom and latitude. Th
 identifies fresh local GPS (at most 30 seconds old), a device/node position, or
 a saved location, and shows following/paused state. Missing tiles and unavailable
 SD storage have an overlay rather than showing an old view as if it were current.
-Since v0.1.87, missing detailed tiles fall back to an available coarser map while
-preserving the requested zoom. Tap Coverage between the zoom buttons for actual
-local availability at each level; see [MAP_COVERAGE.md](MAP_COVERAGE.md).
+Missing detailed tiles fall back to an available coarser map while
+preserving the requested zoom. Check actual local availability at each level
+by tapping the **Z** button; see
+[MAP_COVERAGE.md](MAP_COVERAGE.md).
 Since v0.1.88, [offline browser maps](WEB_OFFLINE_MAPS.md) use the same SD tiles.
 
 Each explicit view change increments a revision. Render results from an older
@@ -29,12 +56,25 @@ coordinates and the scale use the actual displayed image center/zoom, including
 small GPS moves retained by the map pixel cache. Browsing and node views never
 replace the persistent device-location map snapshot.
 
+The taller viewport can span two tile columns and three rows. Coverage checks
+and fallback account for all six tiles; having just the former four is not
+reported as a complete view. The eight-tile PSRAM cache accommodates a full
+viewport. Canvas buffers are 144,000 bytes each in PSRAM. New snapshots use
+format 3 with CRC32; older image dimensions are re-rendered from tiles, and
+their saved location remains available. Snapshot pixel coordinates are checked
+against the zoom's world-pixel bounds.
+
 The firmware verification build includes GPS freshness/clock-wrap and zoom-bound
 compile-time checks. Its USB `test-map` command exercises the LVGL controls and
 layout, all five zooms, pan direction and coordinate limits, scale calculations,
 GPS source/freshness, pause/recenter, and stale render rejection. Test coordinates
 and zoom choices are temporary and do not update location history or preferences.
 The existing `test-ui` and read-only `mapbench` checks remain available.
+Verification firmware also exposes these map checks through the authenticated
+`/diagnostics/ui-layout` endpoint with `screen=map-tests` or
+`screen=coverage-tests`. Production firmware omits the test endpoints.
+The `map` screen's `demo` and `paused` capture cases use public St. Paul
+city-center coordinates without saving test positions or snapshots.
 
 ## Device verification (2026-10-17)
 

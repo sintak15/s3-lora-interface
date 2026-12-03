@@ -3,9 +3,9 @@
 static const char* batteryCyclePhase() { return "automatic"; }
 
 static bool writeBatteryCycleRow(const char* event) {
-  if (!sdStorage.available) {
+  if (!sdWritesAllowed()) {
     batteryCycle.unavailableDeferrals++;
-    strlcpy(batteryCycle.status, "Waiting for SD; recording deferred", sizeof(batteryCycle.status));
+    strlcpy(batteryCycle.status, "SD unavailable or read-only; log paused", sizeof(batteryCycle.status));
     return false;
   }
   if (powerLogDownloadActive()) {
@@ -37,8 +37,8 @@ static bool writeBatteryCycleRow(const char* event) {
     batteryCycle.previousAvailable = sdCardFilesystem().exists(SD_POWER_HEALTH_PREVIOUS_PATH);
     batteryCycle.pathsReady = true;
   }
-  File file = sdCardFilesystem().open(SD_BATTERY_CYCLE_PATH, FILE_APPEND);
-  File readable = sdCardFilesystem().open(SD_POWER_HEALTH_PATH, FILE_APPEND);
+  SdVerifiedAppend file(SD_BATTERY_CYCLE_PATH);
+  SdVerifiedAppend readable(SD_POWER_HEALTH_PATH);
   if (!file || !readable) {
     if (file) file.close();
     if (readable) readable.close();
@@ -81,7 +81,8 @@ static bool writeBatteryCycleRow(const char* event) {
     (unsigned long)toneRecoveries, (long)(wifiEnabled && !wifiApMode && WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0),
     (unsigned long)sdStorage.writeErrors, (unsigned long)batteryCycle.errors, utc);
   ok = ok && length > 0 && (size_t)length < sizeof(row) && file.print(row) == (size_t)length;
-  file.close(); // Flush each row; a hard power cut can still lose the last SD write.
+  const bool csvClosed = file.close();
+  ok = ok && csvClosed;
   char battery[80], variation[48], step[32];
   if (localBattery.voltageValid) {
     snprintf(battery, sizeof(battery), "%.3f V, ~%.1f%% (%s)", localBattery.rawPackMv / 1000.0f,
@@ -121,8 +122,8 @@ static bool writeBatteryCycleRow(const char* event) {
     int count = snprintf(entry, sizeof(entry), "  %s: +%lu since last record\n", labels[i], (unsigned long)added);
     readableOk = readableOk && count > 0 && (size_t)count < sizeof(entry) && readable.print(entry) == (size_t)count;
   }
-  readable.close();
-  ok = ok && readableOk;
+  const bool readableClosed = readable.close();
+  ok = ok && readableOk && readableClosed && sdWritesAllowed();
   if (ok) {
     memcpy(batteryCycle.reportedIssues, issues, sizeof(issues));
     batteryCycle.rows++;
@@ -131,7 +132,7 @@ static bool writeBatteryCycleRow(const char* event) {
     strlcpy(batteryCycle.status, "Continuous recording to SD", sizeof(batteryCycle.status));
   } else {
     batteryCycle.errors++;
-    sdStorage.writeErrors++;
+    if (sdWritesAllowed()) latchSdFileFault();
     strlcpy(batteryCycle.status, "SD write failed", sizeof(batteryCycle.status));
   }
   return ok;

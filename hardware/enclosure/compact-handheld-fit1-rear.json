@@ -1,0 +1,46 @@
+{
+  "part": "rear",
+  "filename": "compact-handheld-fit1-rear.stl",
+  "source": "enclosure_compact_hidden_heltec.scad",
+  "source_sha256": "30787e83eb6970103d9a187264152618b62174c4284b714fc5281c3bd9014b2a",
+  "sha256": "03674ba2f2b6165302ff79875700698b8e55bf5c75e8b6e07cc1303a264e41f6",
+  "triangles": 5652,
+  "closed_consistently_wound": true,
+  "connected_components": 1,
+  "bounds_mm": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      84.0,
+      130.0,
+      25.400009155273438
+    ]
+  ],
+  "size_mm": [
+    84.0,
+    130.0,
+    25.4
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 39015.174,
+      "bed_contact_mm2": 7734.589
+    }
+  ],
+  "case_mm": [
+    84,
+    130,
+    38
+  ],
+  "maximum_depth_mm": 51.5,
+  "pocket_ledge_height_mm": 5,
+  "pocket_ledge_width_mm": 8,
+  "physical_fit_verified": false,
+  "hardware_plastic_intersection_empty": true,
+  "shell_intersection_empty": true,
+  "hardware_check_shrink_mm": 0.02,
+  "joint_check_separation_mm": 0.02
+}

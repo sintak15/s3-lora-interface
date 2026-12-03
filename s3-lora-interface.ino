@@ -54,6 +54,7 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include "src/BuildIdentity.h"
 #include "src/GpsUbx.h"
 #include "src/GpsConfig.h"
+#include "src/GpsUart.h"
 #include "src/GpsRelay.h"
 #include "src/DiagnosticText.h"
 
@@ -74,11 +75,13 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include "src/tests/MapCoverageTests.h"
 #include "src/tests/GpsUbxTests.h"
 #include "src/tests/GpsConfigTests.h"
+#include "src/tests/GpsUartTests.h"
 #include "src/tests/GpsRelayTests.h"
 #include "src/tests/DiagnosticTextTests.h"
 #include "src/tests/NotificationSoundTests.h"
 #include "src/tests/ConversationTests.h"
 #include "src/tests/SdGptTests.h"
+#include "src/tests/SdIntegrityTests.h"
 #include "src/tests/GameBoyInputTests.h"
 #endif
 
@@ -122,10 +125,9 @@ void setup() {
   if (nextMeshPacketId == 0) nextMeshPacketId = 1;
   SerialLoRa.setRxBufferSize(4096);
   SerialLoRa.begin(LORA_BAUD, SERIAL_8N1, LORA_RX_PIN, LORA_TX_PIN);
-  SerialGPS.setRxBufferSize(4096);
-  SerialGPS.begin(GPS_BAUD, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
   Serial.println("[boot] prefs");
   prefs.begin("s3-lora", false);
+  initLocalGps();
   gpsRelay.enabled = prefs.getBool("gpsShare", false);
   mapView.zoom = MapNavigation::clampZoom(prefs.getUChar("mapZoom", MAP_TILE_MAX_ZOOM));
   wifiApMode = prefs.getBool("wifiApMode", true);

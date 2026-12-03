@@ -102,71 +102,40 @@ static void loadMapCacheFromSd() {
     return;
   }
   bool hasLastLocation = loadLastLocationFromSd();
-  if (!sdCardFilesystem().exists(SD_MAP_CACHE_PATH)) {
-    strlcpy(mapCacheStatus, hasLastLocation ? "image missing, location loaded" : "missing", sizeof(mapCacheStatus));
-    Serial.printf("[MAPCACHE] %s path=%s\n", mapCacheStatus, SD_MAP_CACHE_PATH);
-    return;
-  }
-  File file = sdCardFilesystem().open(SD_MAP_CACHE_PATH, FILE_READ);
-  if (!file) {
-    strlcpy(mapCacheStatus, "open failed", sizeof(mapCacheStatus));
-    Serial.printf("[MAPCACHE] %s path=%s\n", mapCacheStatus, SD_MAP_CACHE_PATH);
-    return;
-  }
-
-  MapCacheHeader header;
-  if (file.read((uint8_t*)&header, sizeof(header)) != sizeof(header)) {
+  const String base(SD_MAP_CACHE_PATH);
+  const String paths[] = {base, base + ".bak", base + ".tmp"};
+  for (unsigned i = 0; i < 3; ++i) {
+    File file = sdCardFilesystem().open(paths[i], FILE_READ);
+    if (!file) continue;
+    MapCacheHeader header = {};
+    bool ok = file.size() == sizeof(header) + MAP_CANVAS_BYTES && file.read((uint8_t*)&header, sizeof(header)) == sizeof(header);
+    ok = ok && header.magic == MAP_CACHE_MAGIC && header.version == MAP_CACHE_VERSION &&
+         header.zoom >= MAP_TILE_MIN_ZOOM && header.zoom <= MAP_TILE_MAX_ZOOM && header.width == MAP_PLOT_W &&
+         header.height == MAP_PLOT_H &&
+         isfinite(header.lat) && isfinite(header.lon) && header.lat >= -90 && header.lat <= 90 && header.lon >= -180 && header.lon <= 180 &&
+         header.pixelX >= 0 && header.pixelY >= 0 && header.tileFound <= 1;
+    if (ok) ok = header.tileX >= 0 && header.tileX < (1L << header.zoom) && header.tileY >= 0 && header.tileY < (1L << header.zoom) &&
+                 header.pixelX < (256L << header.zoom) && header.pixelY < (256L << header.zoom);
+    if (ok) ok = file.read((uint8_t*)mapCanvasBuf, MAP_CANVAS_BYTES) == MAP_CANVAS_BYTES;
     file.close();
-    strlcpy(mapCacheStatus, "header read failed", sizeof(mapCacheStatus));
-    Serial.printf("[MAPCACHE] %s path=%s\n", mapCacheStatus, SD_MAP_CACHE_PATH);
+    if (ok && header.version == MAP_CACHE_VERSION) {
+      const uint32_t expectedCrc = SdGpt::le32(header.reserved);
+      memset(header.reserved, 0, 4);
+      uint32_t crc = SdGpt::crcUpdate(0xffffffffU, (const uint8_t*)&header, sizeof(header));
+      crc = SdGpt::crcUpdate(crc, (const uint8_t*)mapCanvasBuf, MAP_CANVAS_BYTES) ^ 0xffffffffU;
+      ok = crc == expectedCrc;
+    }
+    if (!ok) continue;
+    cachedMapZoom = header.zoom; cachedMapTileX = header.tileX; cachedMapTileY = header.tileY;
+    cachedMapPixelX = header.pixelX; cachedMapPixelY = header.pixelY;
+    cachedMapLat = header.lat; cachedMapLon = header.lon; cachedMapHeight = header.height;
+    cachedMapTileFound = header.tileFound != 0; mapCanvasCached = true;
+    if (i) sdStorage.snapshotRecoveries++;
+    strlcpy(mapCacheStatus, i ? "recovered backup" : header.version == 1 ? "loaded legacy" : "loaded (CRC checked)", sizeof(mapCacheStatus));
+    lv_obj_invalidate(mapCanvas);
     return;
   }
-  if (header.magic != MAP_CACHE_MAGIC ||
-      header.version != MAP_CACHE_VERSION ||
-      header.zoom < MAP_TILE_MIN_ZOOM || header.zoom > MAP_TILE_MAX_ZOOM ||
-      header.width != MAP_PLOT_W ||
-      (header.height != MAP_PLOT_H_NORMAL && header.height != MAP_PLOT_H_EXPANDED)) {
-    file.close();
-    strlcpy(mapCacheStatus, "header mismatch", sizeof(mapCacheStatus));
-    Serial.printf("[MAPCACHE] %s magic=%08lX ver=%u size=%ux%u expected=%ux%u\n",
-                  mapCacheStatus,
-                  (unsigned long)header.magic,
-                  (unsigned)header.version,
-                  (unsigned)header.width,
-                  (unsigned)header.height,
-                  (unsigned)MAP_PLOT_W,
-                  (unsigned)MAP_PLOT_H_EXPANDED);
-    return;
-  }
-  size_t expected = MAP_CANVAS_BYTES;
-  if (file.read((uint8_t*)mapCanvasBuf, expected) != expected) {
-    file.close();
-    strlcpy(mapCacheStatus, "image read failed", sizeof(mapCacheStatus));
-    Serial.printf("[MAPCACHE] %s path=%s\n", mapCacheStatus, SD_MAP_CACHE_PATH);
-    return;
-  }
-  file.close();
-
-  cachedMapZoom = header.zoom;
-  cachedMapTileX = header.tileX;
-  cachedMapTileY = header.tileY;
-  cachedMapPixelX = header.pixelX;
-  cachedMapPixelY = header.pixelY;
-  cachedMapLat = header.lat;
-  cachedMapLon = header.lon;
-  cachedMapHeight = header.height;
-  cachedMapTileFound = header.tileFound != 0;
-  mapCanvasCached = true;
-  strlcpy(mapCacheStatus, "loaded", sizeof(mapCacheStatus));
-  Serial.printf("[MAPCACHE] loaded %.6f,%.6f z%d tile=%ld/%ld found=%s bytes=%u\n",
-                cachedMapLat,
-                cachedMapLon,
-                cachedMapZoom,
-                cachedMapTileX,
-                cachedMapTileY,
-                cachedMapTileFound ? "true" : "false",
-                (unsigned)expected);
-  lv_obj_invalidate(mapCanvas);
+  strlcpy(mapCacheStatus, hasLastLocation ? "image unavailable, location loaded" : "image missing or corrupt", sizeof(mapCacheStatus));
 }
 
 static void saveMapCacheToSd() {
@@ -176,15 +145,8 @@ static void saveMapCacheToSd() {
     strlcpy(mapCacheStatus, "save busy", sizeof(mapCacheStatus));
     return;
   }
-  if (!sdStorage.available || !mapCanvasCached) {
+  if (!sdWritesAllowed() || !mapCanvasCached) {
     strlcpy(mapCacheStatus, "save skipped", sizeof(mapCacheStatus));
-    return;
-  }
-  if (sdCardFilesystem().exists(SD_MAP_CACHE_PATH)) sdCardFilesystem().remove(SD_MAP_CACHE_PATH);
-  File file = sdCardFilesystem().open(SD_MAP_CACHE_PATH, FILE_WRITE);
-  if (!file) {
-    strlcpy(mapCacheStatus, "save open failed", sizeof(mapCacheStatus));
-    Serial.printf("[MAPCACHE] %s path=%s\n", mapCacheStatus, SD_MAP_CACHE_PATH);
     return;
   }
   MapCacheHeader header = {};
@@ -200,19 +162,11 @@ static void saveMapCacheToSd() {
   header.lat = cachedMapLat;
   header.lon = cachedMapLon;
   header.tileFound = cachedMapTileFound ? 1 : 0;
-  size_t headerWritten = file.write((const uint8_t*)&header, sizeof(header));
-  size_t imageWritten = file.write((const uint8_t*)mapCanvasBuf, MAP_CANVAS_BYTES);
-  file.close();
-  strlcpy(mapCacheStatus, imageWritten == MAP_CANVAS_BYTES ? "saved" : "save short write", sizeof(mapCacheStatus));
-  Serial.printf("[MAPCACHE] %s %.6f,%.6f z%d tile=%ld/%ld header=%u image=%u\n",
-                mapCacheStatus,
-                cachedMapLat,
-                cachedMapLon,
-                cachedMapZoom,
-                cachedMapTileX,
-                cachedMapTileY,
-                (unsigned)headerWritten,
-                (unsigned)imageWritten);
+  uint32_t crc = SdGpt::crcUpdate(0xffffffffU, (const uint8_t*)&header, sizeof(header));
+  crc = SdGpt::crcUpdate(crc, (const uint8_t*)mapCanvasBuf, MAP_CANVAS_BYTES) ^ 0xffffffffU;
+  for (unsigned i = 0; i < 4; ++i) header.reserved[i] = crc >> (i * 8);
+  const bool ok = saveSdSnapshot(SD_MAP_CACHE_PATH, (const uint8_t*)&header, sizeof(header), (const uint8_t*)mapCanvasBuf, MAP_CANVAS_BYTES);
+  strlcpy(mapCacheStatus, ok ? "saved (verified)" : "save failed; previous retained", sizeof(mapCacheStatus));
 }
 
 static bool mapRenderJobMatches(const MapRenderJob& job,
@@ -487,7 +441,7 @@ static void serviceMapRenderWorker() {
     strlcpy(mapCacheStatus, result.status[0] ? result.status : "drawn", sizeof(mapCacheStatus));
     lv_obj_invalidate(mapCanvas);
     recordMapRenderTimingDuration(result.durationMs, true, false);
-    if (!mapNavigationTesting && !mapView.manual && mapView.follow && !mapNodeDetailViewActive && (!lastMapCacheSaveMs || millis() - lastMapCacheSaveMs > 15000)) {
+    if (!mapNavigationTesting && !mapView.manual && mapView.follow && !mapNodeDetailViewActive && (!lastMapCacheSaveMs || millis() - lastMapCacheSaveMs > 60000)) {
       saveMapCacheToSd();
       lastMapCacheSaveMs = millis();
     }

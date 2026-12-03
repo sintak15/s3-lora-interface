@@ -6,6 +6,19 @@ may describe an older UI, wiring arrangement or learning behavior; use the
 [project README](../README.md) for present behavior. Hardware observations are
 limited to the conditions recorded at the time.
 
+## Map overlays and SD integrity (v0.1.121)
+
+The map canvas grows from 224 x 136 to 240 x 300 pixels, with fixed floating
+navigation, zoom, follow and recenter controls. Coverage checks include all six
+possible viewport tiles. Snapshot format 3 includes full-image CRC verification
+and correct world-pixel bounds. SD writes receive readback checks and fail-closed
+protection; snapshots keep a previous generation and logs verify appends. GPS
+uses IO2 for RX only; the Heltec link remains on CYD IO21/IO14.
+
+The December 3 Wi-Fi update passed the native map/coverage checks and layout
+captures in both text sizes. See the [v0.1.121 device record](DEVICE_STATUS_V121_2026-12-03.md),
+[map guide](MAP_NAVIGATION.md) and [SD safeguards](SD_INTEGRITY.md).
+
 ## Battery screen regression check (v0.1.81)
 
 Both build scripts treat printf format mismatches as errors (`-Werror=format`).

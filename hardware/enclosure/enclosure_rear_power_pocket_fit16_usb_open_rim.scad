@@ -1,0 +1,242 @@
+/* Two-piece, low-support rear prototype. Millimetres.
+   +Y is antenna/switch end. Main body 32; maximum assembled depth 57.5.
+   fit16: open USB rim, lower USB wall increased by 6 mm from Fit15.
+   Board ledges are 8 wide x 34 long x 5 high; 3 mm PCB end bearing. Matched replacement back.
+   Flat exterior faces on bed. Ports and board retention remain pending fit.
+*/
+part = "cup"; // [layout,shell,cup,assembled,interference,fit-check,cable-check,layout-top]
+$fn = 64;
+eps = 0.04;
+case_w = 104;
+case_l = 124;
+body_depth = 32;
+front_depth = 16;
+wall = 2.4;
+skin = 2.4;
+power_size = [70,30,15];
+power_xy = [17,35];
+pocket_xy = [10.6,32.6];
+pocket_size = [82.8,78.8];
+pocket_extra = 25.5; // 20.9 mm holder + 1.6 mm floor + 3 mm clearance
+max_depth = body_depth+pocket_extra;
+locator_depth = 3;
+locator_inset = 0.9;
+fit = 0.3; // per side, verify with material/printer
+boss_d = 7;
+pilot_d = 1.6; // provisional M2 self-tapping pilot
+clearance_d = 2.3;
+case_pts = [[5,5],[99,5],[5,119],[99,119]];
+// Retain the original attachment centres, including the omitted USB-side screw.
+cup_pts = [[21.6,71.6],[21.6,114.4],[82.4,71.6],[82.4,114.4]];
+
+
+module rounded(w,l,h,r) {
+ hull() for(x=[r,w-r],y=[r,l-r]) translate([x,y,0]) cylinder(r=r,h=h);
+}
+module outline(inset,h) {
+ translate([pocket_xy[0]+inset,pocket_xy[1]+inset,0])
+  rounded(pocket_size[0]-2*inset,pocket_size[1]-2*inset,h,max(1,4-inset));
+}
+// The enlarged pocket and matching back retain the original screw centres.
+// The back aperture is expanded and its internal mounting pad is bridged.
+// No collar: a larger cavity cannot retain the original collar wall thickness.
+fit_growth = 2;
+charger_notch_width = 13; // Fit15 width 18 mm minus requested 5 mm; same centre
+charger_fill_top = 0; // remove bridge: USB access opens at the mating rim
+charger_fill_bottom = 11; // Fit15 lower fill 5 mm + requested 6 mm
+charger_window_height = pocket_extra-1.6-charger_fill_top-charger_fill_bottom;
+
+assert(charger_window_height > 0, "USB window must remain open");
+charger_from_outside_end = 18; // preserves prior USB X position after widening symmetrically
+charger_center_x = pocket_xy[0]+pocket_size[0]+fit_growth/2-charger_from_outside_end;
+// Switch body 14 x 8.55; 0.15 mm fitting allowance per side.
+switch_notch_width = 14.3;
+switch_notch_depth = 8.85;
+switch_center_y = 74.5; // high-X wall, in the board/holder gap
+battery_size = [76.4,22.6,20.9]; // existing project holder envelope; verify actual part
+battery_xy = [13.8,84];
+switch_body_size = [12,18,14]; // provisional internal/wiring reserve
+module enlarged_outline(inset,h) {
+ translate([pocket_xy[0]-fit_growth/2+inset,
+            pocket_xy[1]-fit_growth/2+inset,0])
+  rounded(pocket_size[0]+fit_growth-2*inset,
+          pocket_size[1]+fit_growth-2*inset,h,max(1,4-inset));
+}
+// Keep original 2.4 mm mounting rims, thin only broad panel interiors.
+module panel_thinning() {
+ difference() {
+  translate([wall,wall,body_depth-skin-eps])
+   rounded(case_w-2*wall,case_l-2*wall,0.8+eps,7-wall);
+  translate([0,0,body_depth-skin-2*eps]) outline(-2,1+4*eps);
+  for(p=case_pts) translate([p[0],p[1],body_depth-skin-2*eps]) cylinder(d=12,h=1+4*eps);
+  for(p=active_cup_pts) translate([p[0],p[1],body_depth-skin-2*eps]) cylinder(d=10,h=1+4*eps);
+ }
+}
+module shell_assembled() {
+ difference() {
+  union() {
+   difference() {
+    union() {
+     difference() {
+      translate([0,0,front_depth]) rounded(case_w,case_l,body_depth-front_depth,7);
+      translate([wall,wall,front_depth-eps])
+       rounded(case_w-2*wall,case_l-2*wall,body_depth-skin-front_depth+eps,7-wall);
+     }
+     for(p=case_pts) translate([p[0],p[1],front_depth])
+      cylinder(d=8,h=body_depth-skin-front_depth+eps);
+    }
+    panel_thinning();
+    // Expanded opening follows the new pocket; a 2 mm bearing rim remains.
+    translate([0,0,body_depth-skin-eps]) enlarged_outline(wall-0.4,skin+2*eps);
+   }
+   // The original lower-left screw now sits in the gap between the components.
+   // Join its pad to the back plate with an integral bridge across the opening.
+   translate([8,71.6-4.5,body_depth-skin]) cube([18.6,9,skin]);
+   translate([21.6,71.6,body_depth-skin]) cylinder(d=10,h=skin);
+   translate([extra_cup_pt[0],extra_cup_pt[1],body_depth-skin]) cylinder(d=10,h=skin);
+  }
+  for(p=active_cup_pts) translate([p[0],p[1],body_depth-skin-eps])
+   cylinder(d=clearance_d,h=skin+2*eps);
+  for(p=case_pts) translate([p[0],p[1],front_depth-eps])
+   cylinder(d=2.6,h=body_depth-skin-front_depth-1+eps);
+ }
+}
+// Keep the previous three mounts; add a fourth left of the USB approach.
+extra_cup_pt = [48,pocket_xy[1]-fit_growth/2-3];
+active_cup_pts = concat([for(p=cup_pts)
+ if(!(p[0]>case_w/2 && p[1]<100)) p],[extra_cup_pt]);
+assert(len(active_cup_pts)==4,"Four mounting posts required");
+print_origin_x = pocket_xy[0]-fit_growth/2;
+print_origin_y = min(pocket_xy[1]-fit_growth/2,extra_cup_pt[1]-boss_d/2);
+usb_cable_size = [30,20,14]; // provisional external plug/boot approach, not the tongue
+usb_cable_p = [charger_center_x-usb_cable_size[0]/2,
+               pocket_xy[1]-fit_growth/2-usb_cable_size[1],
+               max(body_depth,body_depth+charger_fill_top-(usb_cable_size[2]-charger_window_height)/2)];
+usb_post_clearance = usb_cable_p[0]-(extra_cup_pt[0]+boss_d/2);
+assert(usb_post_clearance>=5,"Added post must remain clear of USB boot approach");
+// Open USB U-slot; narrower by 5 mm, with its centre unchanged.
+module charger_opening() {
+ translate([charger_center_x-charger_notch_width/2,
+            pocket_xy[1]-fit_growth/2-eps,body_depth+charger_fill_top-eps])
+  cube([charger_notch_width,wall+2*eps,charger_window_height+eps]);
+}
+module switch_opening() {
+ // Move the original U slot to the opposite short wall, between the two rows.
+ translate([pocket_xy[0]+pocket_size[0]+fit_growth/2-wall-eps,
+            switch_center_y-switch_notch_width/2,body_depth-eps])
+  cube([wall+2*eps,switch_notch_width,switch_notch_depth+eps]);
+}
+module cup_without_ledges() {
+ difference() {
+  union() {
+   translate([0,0,body_depth]) enlarged_outline(0,pocket_extra);
+   // Collar removed; screws locate this cup on the existing back plate.
+   // Full-height bosses and ribs start on bed with cup; no floating ears.
+   for(p=active_cup_pts) {
+    translate([p[0],p[1],body_depth]) cylinder(d=boss_d,h=pocket_extra);
+    hull() {
+     translate([p[0],p[1],body_depth]) cylinder(d=3,h=pocket_extra);
+     anchor = p[1]<pocket_xy[1]-fit_growth/2 ? [p[0],pocket_xy[1]-fit_growth/2+1.6] :
+              p[1]<100 ? [pocket_xy[0]-fit_growth/2+1.6,p[1]] :
+                        [p[0],pocket_xy[1]+pocket_size[1]];
+     translate([anchor[0],anchor[1],body_depth]) cylinder(d=3,h=pocket_extra);
+    }
+   }
+  }
+  translate([0,0,body_depth-locator_depth-eps])
+   enlarged_outline(wall,pocket_extra+locator_depth-skin+eps);
+  // Roof 1.6 mm inside the original 2.4 mm perimeter wall.
+  translate([0,0,max_depth-skin-eps]) enlarged_outline(wall,0.8+2*eps);
+  charger_opening();
+  switch_opening();
+  for(p=active_cup_pts) {
+   translate([p[0],p[1],body_depth-eps]) cylinder(d=pilot_d,h=8+eps);
+   // Open relief on print-bed side; tapered end closes without a flat ceiling.
+   // Retain the complete original 8 mm screw pilot and 0.4 mm separation.
+   translate([p[0],p[1],body_depth+8.4]) cylinder(d1=0,d2=4,h=2);
+   translate([p[0],p[1],body_depth+10.4-eps]) cylinder(d=4,h=pocket_extra-10.4+2*eps);
+  }
+ }
+}
+// PCB end supports grow with cavity width to preserve the same end bearing.
+ledge_height = 5;
+pcb_end_bearing = 3; // actual overlap under each end of the 70 mm board
+interior_floor_z = max_depth-1.6;
+inner_x = pocket_xy[0]-fit_growth/2+wall;
+inner_y = pocket_xy[1]-fit_growth/2+wall;
+inner_w = pocket_size[0]+fit_growth-2*wall;
+ledge_width = pcb_end_bearing+(inner_w-power_size[0])/2;
+inner_l = pocket_size[1]+fit_growth-2*wall;
+ledge_length = 34; // stop at the original length; no ledges under the battery
+board_left_bearing = inner_x+ledge_width-power_xy[0];
+board_right_bearing = power_xy[0]+power_size[0]-(inner_x+inner_w-ledge_width);
+holder_end_clearance = [battery_xy[0]-inner_x,
+                       inner_x+inner_w-battery_xy[0]-battery_size[0]];
+assert(abs(board_left_bearing-pcb_end_bearing)<0.001 &&
+       abs(board_right_bearing-pcb_end_bearing)<0.001,"PCB end bearing must be preserved");
+assert(min(holder_end_clearance)>=1.8-0.001,"Holder needs 1.8 mm end clearance");
+module cup_assembled() {
+ difference() {
+ union() {
+  cup_without_ledges();
+  // Join each board ledge to the floor and walls; stop before the battery row.
+  for(x=[inner_x-eps,inner_x+inner_w-ledge_width])
+   translate([x,inner_y-eps,interior_floor_z-ledge_height])
+    cube([ledge_width+eps,ledge_length+2*eps,ledge_height+eps]);
+ }
+ // Keep the complete USB window clear through the ledge/wall overlap.
+ charger_opening();
+ }
+}
+module shell_print() {
+ translate([0,0,body_depth]) mirror([0,0,1]) shell_assembled();
+}
+module cup_print() {
+ translate([-print_origin_x,-print_origin_y,max_depth]) mirror([0,0,1]) cup_assembled();
+}
+// Component volumes run from their support plane toward the main enclosure.
+power_support_z = interior_floor_z-ledge_height;
+power_p = [power_xy[0],power_xy[1],power_support_z-power_size[2]];
+battery_p = [battery_xy[0],battery_xy[1],interior_floor_z-battery_size[2]];
+switch_body_p = [inner_x+inner_w-switch_body_size[0],
+                 switch_center_y-switch_body_size[1]/2,body_depth];
+function separate(a,as,b,bs) = a[0]+as[0]<=b[0] || b[0]+bs[0]<=a[0] ||
+ a[1]+as[1]<=b[1] || b[1]+bs[1]<=a[1] || a[2]+as[2]<=b[2] || b[2]+bs[2]<=a[2];
+assert(separate(power_p,power_size,battery_p,battery_size),"Board and holder overlap");
+assert(separate(power_p,power_size,switch_body_p,switch_body_size),"Switch overlaps board");
+assert(separate(battery_p,battery_size,switch_body_p,switch_body_size),"Switch overlaps holder");
+assert(battery_p[2]>=body_depth+2,"Holder must clear main back");
+assert(battery_xy[0]>=inner_x && battery_xy[0]+battery_size[0]<=inner_x+inner_w,"Holder length exceeds cavity");
+module envelope(p,s,shrink=0){translate(p+[shrink,shrink,shrink])cube(s-[2*shrink,2*shrink,2*shrink]);}
+module hardware(shrink=0){
+ color([0.16,0.65,0.28])envelope(power_p,power_size,shrink);
+ color([0.24,0.42,0.85])envelope(battery_p,battery_size,shrink);
+ color([0.72,0.25,0.15])envelope(switch_body_p,switch_body_size,shrink);
+}
+echo(body_depth_mm=body_depth,max_assembled_depth_mm=max_depth,
+ pocket_cavity_mm=[inner_w,inner_l],pocket_projection_mm=pocket_extra,
+ board_ledge_mm=[ledge_width,ledge_length,ledge_height],
+ board_end_bearing_mm=[board_left_bearing,board_right_bearing],
+ holder_end_clearance_mm=holder_end_clearance,
+ pocket_screws=len(active_cup_pts),added_post_xy=extra_cup_pt,
+ usb_approach_post_gap_mm=usb_post_clearance,
+ holder_mm=battery_size,holder_on_floor=true,
+ charger_window_mm=[charger_notch_width,charger_window_height],
+ charger_fill_bands_mm=[charger_fill_top,charger_fill_bottom],
+ switch_wall="high X",switch_centre_y_mm=switch_center_y,
+ prototype="Verify actual holder, switch body and PCB clear end margins");
+if(part=="shell") shell_print();
+else if(part=="cup") cup_print();
+else if(part=="layout") { shell_print(); translate([case_w+10,0,0]) cup_print(); }
+else if(part=="interference") intersection(){shell_assembled();translate([0,0,0.02])cup_assembled();}
+else if(part=="fit-check") intersection(){union(){shell_assembled();cup_assembled();}hardware(0.02);}
+else if(part=="cable-check") intersection(){union(){shell_assembled();cup_assembled();}envelope(usb_cable_p,usb_cable_size,0.02);}
+else if(part=="layout-top") {
+ translate([-print_origin_x,-print_origin_y,max_depth])
+ mirror([0,0,1]) {cup_assembled();hardware();}
+}
+else if(part=="assembled") {
+ color([0.45,0.5,0.55])shell_assembled();
+ color([0.65,0.7,0.75,0.55])cup_assembled();
+ hardware();
+} else assert(false,"Unknown part");

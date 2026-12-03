@@ -52,7 +52,7 @@ static bool crcSdTile(const char* path, uint32_t& crc, uint8_t* scratch, size_t 
 
 static bool commitUsbTile() {
   SdLock lock;
-  if (!lock || !sdStorage.available) return false;
+  if (!lock || !sdWritesAllowed()) return false;
   char temporary[136], backup[136];
   snprintf(temporary, sizeof(temporary), "%s.part", usbTilePath);
   snprintf(backup, sizeof(backup), "%s.bak", usbTilePath);
@@ -112,7 +112,7 @@ static bool handleUsbTileCommand(char* command) {
     if (!id || !valid || overwrite > 1 || !TileUpload::validCoordinates(z, x, y)) { error("invalid-header"); return true; }
     if (usbTileUploadActive()) { error("busy"); return true; }
     if (usbSdExportActive()) { error("export-busy"); return true; }
-    if (!sdStorage.available) { error("no-sd"); return true; }
+    if (!sdWritesAllowed()) { error("sd-unavailable-or-read-only"); return true; }
     if (mapBenchmarkRunning) { error("benchmark-busy"); return true; }
     SdLock lock;
     if (!lock) { error("sd-busy"); return true; }

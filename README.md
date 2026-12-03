@@ -4,8 +4,12 @@ A touchscreen and local web interface for a Heltec Meshtastic radio, built on
 an ESP32-S3 CYD. Read messages, check radio and battery status, browse nodes,
 and use offline maps without depending on internet access.
 
-**Current firmware: v0.1.114.** See the [v0.1.114 device check](docs/DEVICE_STATUS_V114_2026-11-16.md)
-for the installed build, storage and verification results. The CYD runs this firmware; the Heltec runs
+**Current firmware: v0.1.121.** Expands the [touchscreen map](docs/MAP_NAVIGATION.md) with floating controls and retains
+[SD corruption safeguards](docs/SD_INTEGRITY.md), verified writes and recoverable snapshots.
+Uses IO2 for receive-only GPS at boot and the Heltec link on IO21/IO14;
+see [GPS diagnostics](docs/GPS_DIAGNOSTICS.md) and the
+[v0.1.121 device check](docs/DEVICE_STATUS_V121_2026-12-03.md) for the installed build,
+storage and verification results. The CYD runs this firmware; the Heltec runs
 Meshtastic and handles the LoRa radio connection.
 
 Both interfaces use a blue theme with bundled Material Symbols Rounded icons,
@@ -23,7 +27,7 @@ Battery voltage and estimated state of charge come from a MAX17048 fuel gauge.
 The latest photographed power assembly is a 70 x 30 x 15 mm USB-C charger/boost
 carrier, with a pocket cutout for a 14 x 8.55 mm toggle switch. Charging status
 and runtime remain unknown.
-The ATGM336H supplies NMEA positions at 9600 baud. See the
+The M8N supplies NMEA positions at 9600 baud. See the
 [MAX17048 guide](docs/BATTERY_STATS.md) and [current wiring](docs/WIRING.md).
 
 ## Pin mapping — quick reference
@@ -36,8 +40,8 @@ All modules share a common ground; UART and I²C signals use 3.3 V logic.
 | --- | --- | --- |
 | **GPIO21 — RX** | **Heltec GPIO39 — TX** | Heltec → CYD, 115200 baud |
 | **GPIO14 — TX** | **Heltec GPIO38 — RX** | CYD → Heltec, 115200 baud |
-| **GPIO3 — GPS RX** | **GPS TX** | GPS → CYD, 9600 baud; positions can be shared over the existing Heltec link |
-| **GPIO2** | Leave disconnected | GPS is receive-only; no outside sensor installed |
+| **GPIO2 — GPS RX** | **GPS TX** | GPS → CYD, 9600 baud; positions can be shared over the existing Heltec link |
+| **No GPS transmit pin** | **GPS RX disconnected** | Receive-only; receiver configuration controls unavailable |
 | **GPIO16 - SDA** | MAX17048 SDA and built-in touch/codec | Shared I2C bus; MAX17048 address 0x36 |
 | **GPIO15 — SCL** | MAX17048 SCL; built-in touch/codec | Shared I²C clock |
 | **3V3** | Supported MAX breakout logic VIN only | 3.3 V I2C pullups; battery input stays on cell |
@@ -104,7 +108,7 @@ The current build uses:
 | --- | --- |
 | [LCDWiki 2.8-inch ESP32-S3 display / CYD](https://www.lcdwiki.com/2.8inch_ESP32-S3_Display) | Touchscreen, web interface and SD storage |
 | Heltec V3.2 running Meshtastic | LoRa radio |
-| ATGM336H GPS breakout and antenna | NMEA location input to CYD |
+| M8N GPS breakout and antenna | NMEA location input to CYD |
 | MAX17048 fuel-gauge breakout | Battery voltage monitoring |
 | Single-cell rechargeable battery, 2500 mAh 18650 in this build | Portable power |
 | USB-C charger and boost assembly on a 70 x 30 x 15 mm carrier | Charging and boosted supply; verify the actual module ratings |
@@ -216,23 +220,23 @@ In the Meshtastic serial module, set **Enabled**, **PROTO / Protobuf** mode,
 
 ### Unused sensor connections
 
-Leave GPIO2 disconnected. ADS1115 is no longer used. No outside sensor,
+GPIO2 receives M8N TX. GPIO3 is unused. ADS1115 is no longer used. No outside sensor,
 light sensor or 5V monitoring divider is installed. Disable absent outside-sensor
 polling with `AM2302_DATA_PIN=-1` in the local configuration; see the
 [core wiring guide](docs/WIRING.md).
 
 ### GPS
 
-ATGM336H TX connects to CYD GPIO3; GND connects to common system ground.
-Leave GPS RX and CYD GPIO2 disconnected. Default is 9600 baud, 8N1, receive-only
-NMEA. Supply voltage must match the purchased BREAKOUT's documented rating;
-never assume a bare ATGM336H supports 5 V. Confirm its regulator/input labels
+M8N TX connects to CYD GPIO2; M8N RX remains disconnected.
+GND connects to common system ground. Default is 9600 baud, 8N1, with
+3.3 V UART logic. Supply voltage must match the purchased BREAKOUT's documented rating;
+never assume a bare M8N supports 5 V. Confirm its regulator/input labels
 before reusing the old GPS supply wire.
 
 Enable **Use CYD GPS** only after checking the Heltec setup as described in
 [GPS sharing](docs/GPS_SHARING.md). Position sharing remains available. Receiver
-rate/model/power/SBAS/save controls are disabled for ATGM336H; no u-blox commands
-are sent. See [GPS configuration](docs/GPS_CONFIG.md),
+rate/model/power/SBAS/save controls are unavailable without a transmit connection.
+Receiver identity remains u-blox (`GPS_RECEIVER_UBLOX=1`, `GPS_TX_PIN=-1`). See [GPS configuration](docs/GPS_CONFIG.md),
 [GPS diagnostics](docs/GPS_DIAGNOSTICS.md) and
 [the installation checklist](docs/HARDWARE_UPGRADE.md).
 
@@ -332,7 +336,7 @@ messages, including other nodes. It is not a receiver-fix counter.
 
 | Observation | Next checks |
 | --- | --- |
-| Receiver bytes stay at zero | GPS power, common ground and GPS TX → CYD GPIO3 |
+| Receiver bytes stay at zero | GPS power, common ground and GPS TX → CYD GPIO2 |
 | Bytes arrive, but valid NMEA does not increase | Baud rate, output protocol and signal integrity |
 | Valid sentences arrive, but no fix | Outdoor sky visibility, antenna connection/orientation and GPS supply stability |
 

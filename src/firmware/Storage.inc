@@ -7,7 +7,7 @@ static void initSdMutex() {
 }
 
 static bool lockSd(uint32_t timeoutMs) {
-  if (!sdMutex) return true;
+  if (!sdMutex) return false;
   if (xSemaphoreTakeRecursive(sdMutex, pdMS_TO_TICKS(timeoutMs)) == pdTRUE) return true;
   if (timeoutMs != 0) {
     sdLockTimeouts++;
@@ -32,6 +32,129 @@ struct SdLock {
 };
 
 #include "GptStorage.inc"
+#include "../RecoverableFile.h"
+
+static bool sdWritesAllowed() {
+  return sdStorage.available && !sdStorage.writeProtected;
+}
+
+static const char* sdStatusText() {
+  return sdStorage.writeProtected ? "read-only: SD integrity fault" : sdStorage.status;
+}
+
+// Called with SdLock held. Never keep writing after an uncertain file commit.
+static void latchSdFileFault() {
+  sdStorage.writeProtected = true;
+  sdStorage.writeErrors++;
+  strlcpy(sdStorage.integrityStatus, "file verification failed", sizeof(sdStorage.integrityStatus));
+  if (GptStorage::mounted) {
+    GptStorage::volume.health.latch(SdIntegrity::Fault::Snapshot, UINT32_MAX);
+    GptStorage::reportFault();
+  }
+}
+
+static bool verifySdFile(const char* path, size_t expectedBytes, uint32_t expectedCrc) {
+  File check = sdCardFilesystem().open(path, FILE_READ);
+  if (!check || check.isDirectory() || check.size() != expectedBytes) { if (check) check.close(); return false; }
+  uint8_t buffer[512]; uint32_t crc = 0xffffffffU;
+  for (size_t offset = 0; offset < expectedBytes;) {
+    const size_t count = min(sizeof(buffer), expectedBytes - offset);
+    if (check.read(buffer, count) != count) { check.close(); return false; }
+    crc = SdGpt::crcUpdate(crc, buffer, count); offset += count;
+  }
+  check.close();
+  return (crc ^ 0xffffffffU) == expectedCrc;
+}
+
+// A short-lived append with explicit synchronization and full tail readback.
+// Instantiate and destroy only while holding SdLock, including error paths.
+class SdVerifiedAppend {
+  const char* path_;
+  File file_;
+  size_t start_ = 0, appended_ = 0;
+  uint32_t crc_ = 0xffffffffU;
+  bool good_ = true, closed_ = false;
+ public:
+  explicit SdVerifiedAppend(const char* path) : path_(path) {
+    if (sdWritesAllowed()) file_ = sdCardFilesystem().open(path, FILE_APPEND);
+    if (file_) start_ = file_.size();
+    else { good_ = false; if (sdWritesAllowed()) latchSdFileFault(); }
+  }
+  SdVerifiedAppend(const SdVerifiedAppend&) = delete;
+  SdVerifiedAppend& operator=(const SdVerifiedAppend&) = delete;
+  ~SdVerifiedAppend() { close(); }
+  explicit operator bool() const { return good_ && !closed_ && bool(file_); }
+  size_t size() { return file_.size(); }
+  size_t print(const char* text) {
+    if (!good_ || closed_ || !sdWritesAllowed()) { good_ = false; return 0; }
+    const size_t length = strlen(text);
+    const size_t written = file_.write((const uint8_t*)text, length);
+    crc_ = SdGpt::crcUpdate(crc_, (const uint8_t*)text, length); appended_ += length;
+    if (written != length) good_ = false;
+    return written;
+  }
+  bool close() {
+    if (closed_) return good_;
+    closed_ = true;
+    if (!file_) return false;
+    file_.flush(); file_.close();
+    good_ = good_ && sdWritesAllowed();
+    if (good_) {
+      File check = sdCardFilesystem().open(path_, FILE_READ);
+      good_ = check && check.size() == start_ + appended_ && check.seek(start_);
+      uint8_t buffer[128]; uint32_t actual = 0xffffffffU;
+      for (size_t offset = 0; good_ && offset < appended_;) {
+        const size_t count = min(sizeof(buffer), appended_ - offset);
+        good_ = check.read(buffer, count) == count;
+        if (good_) actual = SdGpt::crcUpdate(actual, buffer, count);
+        offset += count;
+      }
+      if (check) check.close();
+      good_ = good_ && actual == crc_;
+    }
+    if (!good_) latchSdFileFault();
+    return good_;
+  }
+};
+
+struct SdSnapshotStore {
+  String current, temporary, backup;
+  bool currentExists() const { return sdCardFilesystem().exists(current); }
+  bool backupExists() const { return sdCardFilesystem().exists(backup); }
+  bool temporaryExists() const { return sdCardFilesystem().exists(temporary); }
+  bool removeBackup() { return !sdCardFilesystem().exists(backup) || sdCardFilesystem().remove(backup); }
+  bool archiveCurrent() { return sdCardFilesystem().rename(current, backup); }
+  bool promoteTemporary() { return sdCardFilesystem().rename(temporary, current); }
+  bool restoreBackup() { return sdCardFilesystem().rename(backup, current); }
+  bool recoverTemporary() { return sdCardFilesystem().rename(temporary, current); }
+};
+
+// The caller holds SdLock. Original file formats remain usable by PC tools.
+// CRC is verified after close and once more after promotion. Keep .bak on success.
+static bool saveSdSnapshot(const char* path, const uint8_t* head, size_t headBytes,
+                           const uint8_t* body = nullptr, size_t bodyBytes = 0) {
+  if (!sdWritesAllowed() || !path || !head || (bodyBytes && !body)) return false;
+  SdSnapshotStore store{String(path), String(path) + ".tmp", String(path) + ".bak"};
+  if (sdDownloadPathActive(path) || sdDownloadPathActive(store.temporary.c_str()) || sdDownloadPathActive(store.backup.c_str()) || usbSdExportActive()) return false;
+  if (!RecoverableFile::prepare(store)) { latchSdFileFault(); return false; }
+  uint32_t crc = SdGpt::crcUpdate(0xffffffffU, head, headBytes);
+  if (bodyBytes) crc = SdGpt::crcUpdate(crc, body, bodyBytes);
+  crc ^= 0xffffffffU;
+  File file = sdCardFilesystem().open(store.temporary, FILE_WRITE);
+  if (!file) { latchSdFileFault(); return false; }
+  bool ok = file.write(head, headBytes) == headBytes;
+  for (size_t offset = 0; ok && offset < bodyBytes;) {
+    const size_t count = min(size_t(4096), bodyBytes - offset);
+    ok = file.write(body + offset, count) == count; offset += count;
+  }
+  file.flush(); file.close();
+  ok = ok && sdWritesAllowed() && verifySdFile(store.temporary.c_str(), headBytes + bodyBytes, crc);
+  if (ok) ok = RecoverableFile::promote(store);
+  if (ok) ok = sdWritesAllowed() && verifySdFile(path, headBytes + bodyBytes, crc);
+  if (!ok) { latchSdFileFault(); return false; }
+  sdStorage.snapshotVerified++; sdStorage.writes++;
+  return true;
+}
 
 static bool writeSdLineNow(const char* path, const char* line);
 
@@ -159,33 +282,30 @@ static void loadChatLogsFromSd() {
 }
 
 static bool writeSdLineNow(const char* path, const char* line) {
-  if (!sdStorage.available || !path || !line) return false;
   SdLock lock;
   if (!lock) {
     sdStorage.writeErrors++;
     return false;
   }
-  File file = sdCardFilesystem().open(path, FILE_APPEND);
+  if (!sdWritesAllowed() || !path || !line) return false;
+  if (sdDownloadPathActive(path) || usbSdExportActive()) return false;
+  SdVerifiedAppend file(path);
   if (!file) {
-    sdStorage.writeErrors++;
-    strlcpy(sdStorage.status, "open failed", sizeof(sdStorage.status));
     return false;
   }
   size_t len = strlen(line);
-  bool ok = file.write((const uint8_t*)line, len) == len;
-  file.close();
+  bool ok = file.print(line) == len;
+  const bool closed = file.close();
+  ok = ok && closed;
   if (ok) {
     sdStorage.writes++;
     strlcpy(sdStorage.status, "logging", sizeof(sdStorage.status));
-  } else {
-    sdStorage.writeErrors++;
-    strlcpy(sdStorage.status, "write failed", sizeof(sdStorage.status));
   }
   return ok;
 }
 
 static bool appendSdLine(const char* path, const char* line) {
-  if (!sdStorage.available || !path || !line) return false;
+  if (!sdWritesAllowed() || !path || !line) return false;
 
   if (sdAppendQueue && sdAppendTaskHandle) {
     SdAppendItem item = {};
@@ -277,8 +397,12 @@ static void initSdStorage() {
     return;
   }
   mapStorageGeneration.fetch_add(1);
+  sdStorage.available = false;
+  sdStorage.writeProtected = false;
+  strlcpy(sdStorage.integrityStatus, "file verification; native SD driver", sizeof(sdStorage.integrityStatus));
   closeEmojiAssets();
   GptStorage::end();
+  GptStorage::volume = {};
   mapTileCacheResident.store(0);
   mapCanvasCached = false;
   mapRenderPending = true;
@@ -361,13 +485,17 @@ static void initSdStorage() {
   if (sdStorage.totalBytes == 0) sdStorage.totalBytes = sdStorage.cardSizeBytes;
   sdStorage.usedBytes = GptStorage::mounted ? GptStorage::usedBytes() : SD_MMC.usedBytes();
   strlcpy(sdStorage.status, GptStorage::mounted ? "mounted (GPT FAT32)" : "mounted", sizeof(sdStorage.status));
+  if (GptStorage::mounted) {
+    strlcpy(sdStorage.integrityStatus, "FAT checked; writes verified", sizeof(sdStorage.integrityStatus));
+    GptStorage::reportFault();
+  }
   Serial.printf("[sd] mounted type=%s card=%llu total=%llu used=%llu\n",
                 sdStorage.cardType,
                 (unsigned long long)sdStorage.cardSizeBytes,
                 (unsigned long long)sdStorage.totalBytes,
                 (unsigned long long)sdStorage.usedBytes);
-  if (!sdCardFilesystem().exists(SD_DIR)) sdCardFilesystem().mkdir(SD_DIR);
-  if (!sdCardFilesystem().exists(SD_POSITIONS_PATH)) {
+  if (sdWritesAllowed() && !sdCardFilesystem().exists(SD_DIR)) sdCardFilesystem().mkdir(SD_DIR);
+  if (sdWritesAllowed() && !sdCardFilesystem().exists(SD_POSITIONS_PATH)) {
     appendSdLine(SD_POSITIONS_PATH, "uptime_ms,node,name,source,lat,lon,alt_m\n");
   }
   detectMapTileRoot(true);
@@ -744,36 +872,54 @@ static void logPositionToSd(uint32_t from, const char* sourceKind, double lat, d
 }
 
 static void saveLastLocationToSd(double lat, double lon, int32_t alt) {
+  if (!isfinite(lat) || !isfinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
   defaultMapLat = lat;
   defaultMapLon = lon;
   defaultMapAlt = alt;
   lastMapLocationValid = true;
-  if (!sdStorage.available) return;
+  // GPS fixes arrive every second. Update RAM immediately; checkpoint the card
+  // at most every 30 seconds to avoid continuous FAT/directory rewrites.
+  static uint32_t lastSavedMs = 0;
+  static bool saved = false;
+  if (!sdWritesAllowed() || (saved && uint32_t(millis() - lastSavedMs) < 30000)) return;
   SdLock lock;
   if (!lock) return;
-  if (sdCardFilesystem().exists(SD_LAST_LOCATION_PATH)) sdCardFilesystem().remove(SD_LAST_LOCATION_PATH);
-  File file = sdCardFilesystem().open(SD_LAST_LOCATION_PATH, FILE_WRITE);
-  if (!file) return;
-  file.printf("%.7f,%.7f,%ld,%lu\n", lat, lon, (long)alt, (unsigned long)millis());
-  file.close();
+  char line[128];
+  const int prefix = snprintf(line, sizeof(line), "%.7f,%.7f,%ld,%lu,", lat, lon, (long)alt, (unsigned long)millis());
+  if (prefix < 0 || size_t(prefix) + 10 >= sizeof(line)) return;
+  const uint32_t crc = SdGpt::crcUpdate(0xffffffffU, (const uint8_t*)line, prefix) ^ 0xffffffffU;
+  snprintf(line + prefix, sizeof(line) - prefix, "%08lX\n", (unsigned long)crc);
+  if (saveSdSnapshot(SD_LAST_LOCATION_PATH, (const uint8_t*)line, strlen(line))) { saved = true; lastSavedMs = millis(); }
 }
 
 static bool loadLastLocationFromSd() {
   SdLock lock;
   if (!lock) return false;
-  if (!sdStorage.available || !sdCardFilesystem().exists(SD_LAST_LOCATION_PATH)) return false;
-  File file = sdCardFilesystem().open(SD_LAST_LOCATION_PATH, FILE_READ);
-  if (!file) return false;
-  String line = file.readStringUntil('\n');
-  file.close();
-  double lat = 0.0;
-  double lon = 0.0;
-  long alt = 0;
-  if (sscanf(line.c_str(), "%lf,%lf,%ld", &lat, &lon, &alt) != 3) return false;
-  if (lat < -90.0 || lat > 90.0 || lon < -180.0 || lon > 180.0) return false;
-  defaultMapLat = lat;
-  defaultMapLon = lon;
-  defaultMapAlt = alt;
-  lastMapLocationValid = true;
-  return true;
+  if (!sdStorage.available) return false;
+  const String base(SD_LAST_LOCATION_PATH);
+  const String paths[] = {base, base + ".bak", base + ".tmp"};
+  for (unsigned i = 0; i < 3; ++i) {
+    File file = sdCardFilesystem().open(paths[i], FILE_READ);
+    if (!file) continue;
+    char line[128] = {};
+    const size_t length = file.size();
+    const bool complete = length > 0 && length < sizeof(line) && file.read((uint8_t*)line, length) == length;
+    file.close();
+    if (!complete || line[length - 1] != '\n') continue;
+    double lat = 0, lon = 0; long alt = 0; unsigned long uptime = 0; int end = 0;
+    if (sscanf(line, "%lf,%lf,%ld,%lu%n", &lat, &lon, &alt, &uptime, &end) != 4 ||
+        !isfinite(lat) || !isfinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+    if (line[end] == ',') {
+      // A partial/checksum-failing new record must never be accepted as legacy.
+      if (length != size_t(end) + 10) continue;
+      bool hex = true;
+      for (int n = 1; n <= 8; ++n) if (!isxdigit((unsigned char)line[end + n])) hex = false;
+      const uint32_t crc = SdGpt::crcUpdate(0xffffffffU, (const uint8_t*)line, end + 1) ^ 0xffffffffU;
+      if (!hex || strtoul(line + end + 1, nullptr, 16) != crc) continue;
+    } else if (line[end] != '\n' || size_t(end) + 1 != length) continue;
+    defaultMapLat = lat; defaultMapLon = lon; defaultMapAlt = alt; lastMapLocationValid = true;
+    if (i) sdStorage.snapshotRecoveries++;
+    return true;
+  }
+  return false;
 }

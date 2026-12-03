@@ -57,7 +57,7 @@ static void handleWebMapTile() {
   sdDownload.memory = pixels;
   sdDownload.memoryOffset = sdDownload.buffered = sdDownload.offset = 0;
   sdDownload.remaining = MAP_TILE_BYTES;
-  sdDownload.path = nullptr;
+  sdDownload.path = "";
   sdDownload.lastProgressMs = millis();
   sdDownload.client = server.client();
   sdDownload.active = true;

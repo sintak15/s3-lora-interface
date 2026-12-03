@@ -1,0 +1,67 @@
+{
+  "part": "back",
+  "filename": "rear-power-pocket-fit19-main.stl",
+  "source": "enclosure_rear_power_pocket_fit19_rotated_back.scad",
+  "source_sha256": "4274fea1655c35450e87c2dc90021671881bd8f446e9b5ca78019ec183f9f39a",
+  "sha256": "e78b8d8c4e8f177dddecc395504055e7025e04eefcc4317184487f679284342b",
+  "triangles": 4472,
+  "connected_components": 1,
+  "closed_edges": true,
+  "bounds_mm": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      104.0,
+      124.0,
+      16.0
+    ]
+  ],
+  "size_mm": [
+    104.0,
+    124.0,
+    16.0
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 26210.067,
+      "bed_contact_mm2": 6627.709
+    }
+  ],
+  "hole_pattern_rotation_deg": 180,
+  "hole_pattern_center_mm": [
+    52,
+    72
+  ],
+  "back_clearance_hole_mm": 3.2,
+  "back_hole_centres_mm": [
+    [
+      89.4,
+      115.4
+    ],
+    [
+      8.6,
+      115.4
+    ],
+    [
+      82.4,
+      29.6
+    ],
+    [
+      21.6,
+      29.6
+    ]
+  ],
+  "unchanged_pocket": "rear-power-pocket-fit18-battery.stl",
+  "unchanged_pocket_sha256": "30117dbc00716604fabcfea1390e00fc6d54fc57f866eaefafbba1388c02a005",
+  "checked_pocket_orientation_deg": 180,
+  "physical_fit_verified": false,
+  "shell_intersection_empty": true,
+  "hardware_intersection_empty": true,
+  "cable_approach_intersection_empty": true,
+  "new_holes_clear": true,
+  "old_holes_filled": true,
+  "check_tolerance_mm": 0.02
+}

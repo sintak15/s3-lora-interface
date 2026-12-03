@@ -1,7 +1,7 @@
 # Current core wiring
 
 The current build uses LCDWiki 2.8-inch ESP32-S3 CYD, Heltec V3.2,
-ATGM336H GPS, MAX17048 fuel gauge and the photographed 70 x 30 x 15 mm
+M8N GPS, MAX17048 fuel gauge and the photographed 70 x 30 x 15 mm
 USB-C charger/boost carrier. The current pocket includes a toggle-switch slot.
 The earlier DWEII K-button board is an alternative proposal, not a confirmed
 match for this carrier. No ADS1115 or battery divider is used.
@@ -14,15 +14,17 @@ belong to the named board, not physical header positions.
 | --- | --- |
 | CYD GPIO21 RX | Heltec GPIO39 TX |
 | CYD GPIO14 TX | Heltec GPIO38 RX |
-| GPS TX | CYD GPIO3 |
-| GPS RX / CYD GPIO2 | Leave disconnected |
+| GPS TX | CYD GPIO2 RX |
+| GPS RX | Disconnected; no CYD GPS transmit pin |
 | Module 5V output | CYD and Heltec 5V inputs |
 | Module output ground | CYD, Heltec and GPS system ground |
 | MAX SDA | CYD GPIO16 |
 | MAX SCL | CYD GPIO15 |
 
 GPS supply must match the breakout rating. Set Heltec Serial to PROTO,
-115200 baud, RX38/TX39. GPS is receive-only at 9600 baud.
+115200 baud, RX38/TX39. GPS reception is on IO2 at 9600 baud, 8N1, with 3.3V logic.
+GPIO3 is unused. Firmware starts GPS and Heltec UARTs together after every reboot;
+The GPS UART has no transmit pin (`GPS_TX_PIN=-1`). Keep GPS RX disconnected.
 
 Follow [MAX battery wiring and checks](BATTERY_STATS.md) before connecting the
 gauge: it measures the battery side, with 3.3V-compatible I2C and no divider.

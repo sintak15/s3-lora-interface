@@ -2,7 +2,7 @@
 static_assert(AM2302_DATA_PIN == -1 || AM2302_DATA_PIN == 2,
               "AM2302 uses expansion GPIO2, never the UART0 header");
 static_assert(AM2302_DATA_PIN < 0 || (AM2302_DATA_PIN != GPS_TX_PIN && AM2302_DATA_PIN != GPS_RX_PIN),
-              "AM2302 cannot share the GPS UART pins; use receive-only ATGM336H mode");
+              "AM2302 cannot share the GPS UART pins; set AM2302_DATA_PIN=-1");
 static portMUX_TYPE environmentMux = portMUX_INITIALIZER_UNLOCKED;
 static Am2302::Capture environmentCapture;
 static Am2302::Reading environmentReading;

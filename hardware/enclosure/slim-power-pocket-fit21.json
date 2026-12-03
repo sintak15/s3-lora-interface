@@ -1,0 +1,127 @@
+{
+  "triangles": 5064,
+  "bounds_mm": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      66.0,
+      112.0,
+      25.5
+    ]
+  ],
+  "size_mm": [
+    66.0,
+    112.0,
+    25.5
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 32360.071,
+      "bed_contact_mm2": 7331.213
+    }
+  ],
+  "filename": "slim-power-pocket-fit21.stl",
+  "source": "enclosure_slim_power_pocket_fit21.scad",
+  "source_sha256": "340e892cde5dbbe8f16a7e9dace3e1dd720a646a319be1fbd7cdb94ae052c01e",
+  "sha256": "1a5bbfe4d994e3e855eb396f85b094cfc6d68baa6f707b194baefded8cb8bae7",
+  "closed_consistently_wound": true,
+  "connected_components": 1,
+  "hardware_check_empty": true,
+  "cable_check_empty": true,
+  "screw_check_empty": true,
+  "check_tolerance_mm": 0.02,
+  "preserved_sha256": {
+    "rear-power-pocket-fit18-battery.stl": "30117dbc00716604fabcfea1390e00fc6d54fc57f866eaefafbba1388c02a005",
+    "enclosure_rear_power_pocket_fit18_lightweight.scad": "678f4d23c064827d0671979ff513484b5f5fcfc4af348d65ba706959887e7d6c",
+    "handheld-fit20-front.stl": "7b4058d38ae90aa1a9facf2e51b6b58b40af9b93a024fabf0e27d2f8847075fd",
+    "handheld-fit20-back.stl": "a5f5acd34e010219c299900d149ba265ad702204bf0c4672627c126fb0f3e541",
+    "enclosure_handheld_fit20_top_cyd.scad": "1699a6d7948328a6adc213ad18b08250e982a6b1a20058f64ba4f9c33df8b2ac"
+  },
+  "old_pocket_footprint_mm": [
+    89.3,
+    92.8
+  ],
+  "overall_width_reduction_percent": 26.09,
+  "cavity_xy_mm": [
+    61.2,
+    107.2
+  ],
+  "floor_mm": 1.6,
+  "nominal_wall_mm": 2.4,
+  "relieved_wall_mm": 1.6,
+  "power_xyz_mm": [
+    30,
+    70,
+    15
+  ],
+  "holder_xyz_mm": [
+    22.6,
+    76.4,
+    20.9
+  ],
+  "max_xyz_mm": [
+    25.45,
+    20.4,
+    11.35
+  ],
+  "max_seat_mm": 4.4,
+  "max_hole_pitch_mm": [
+    20.45,
+    15.4
+  ],
+  "max_pilot_diameter_mm": 1.6,
+  "max_pilot_depth_mm": 3.2,
+  "board_ledge_height_mm": 5,
+  "board_end_bearing_mm": 3,
+  "holder_on_floor": true,
+  "lane_gap_mm": 5,
+  "holder_to_switch_y_gap_mm": 1.1,
+  "rim_clearance_mm": {
+    "holder": 3,
+    "power": 3.9,
+    "max": 9.75
+  },
+  "usb_wall": "left (-X)",
+  "usb_centre_y_mm": 19.6,
+  "usb_opening_mm": [
+    13,
+    12.9
+  ],
+  "switch_wall": "right (+X)",
+  "switch_opening_mm": [
+    14.3,
+    8.85
+  ],
+  "mounts_xy_mm": [
+    [
+      3.5,
+      3.5
+    ],
+    [
+      62.5,
+      3.5
+    ],
+    [
+      3.5,
+      108.5
+    ],
+    [
+      62.5,
+      108.5
+    ]
+  ],
+  "pocket_pilot_mm": 2.5,
+  "pocket_pilot_depth_mm": 8,
+  "matching_back_clearance_mm": 3.2,
+  "suggested_case_xy_mm": [
+    76,
+    124
+  ],
+  "matching_back_generated": false,
+  "main_case_fit_verified": false,
+  "physical_fit_verified": false,
+  "prototype_only": true
+}

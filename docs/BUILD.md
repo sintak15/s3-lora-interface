@@ -65,7 +65,8 @@ dependencies, JSON/Python syntax, generated-file placement and the README versio
 The verifier builds under `build/verify` without incrementing the firmware version. Its
 `FIRMWARE_RUN_TESTS` flag enables compile-time C++ checks for decimal overflow,
 malformed settings, serial framing, truncated frames, repeated header bytes,
-and timer wraparound. The JavaScript checks cover injected names, overlapping
+timer wraparound, verified SD block transfers, metadata guards and interrupted
+snapshot promotion. See [SD integrity safeguards](SD_INTEGRITY.md). The JavaScript checks cover injected names, overlapping
 refreshes, HTTP/network failures, backoff, recovery, request timeouts and saved
 sound-selection previews. Sound checks preserve numeric preference IDs and
 verify bounded pitches, duration and envelopes.
@@ -103,6 +104,14 @@ python -m playwright install chromium
 python tests/test_web_navigation.py
 python tests/test_web_offline_map.py
 ```
+
+The verification build also supports authenticated Wi-Fi inspection through
+`/diagnostics/ui-layout`: `screen=map-tests` exercises real pointer events and
+floating controls, `screen=coverage-tests` creates and removes an isolated tile
+fixture, and `screen=regressions` checks Home, navigation, readouts and scrolling.
+Map captures with `case=demo` or `case=paused` use public city-center coordinates
+without saving test positions or snapshots. These routes are omitted from
+production builds.
 
 Both build scripts generate the ignored `config/build_identity.generated.h`
 with the full Git commit and a flag for modified or untracked source. Firmware

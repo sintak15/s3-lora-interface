@@ -1,0 +1,46 @@
+{
+  "part": "front",
+  "filename": "compact-handheld-fit1-front.stl",
+  "source": "enclosure_compact_hidden_heltec.scad",
+  "source_sha256": "30787e83eb6970103d9a187264152618b62174c4284b714fc5281c3bd9014b2a",
+  "sha256": "1b76db7a118475661a9488985247c151afaf7d73e0d5245b48d30c1ff86cfc86",
+  "triangles": 3568,
+  "closed_consistently_wound": true,
+  "connected_components": 1,
+  "bounds_mm": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      84.0,
+      130.0,
+      28.849998474121094
+    ]
+  ],
+  "size_mm": [
+    84.0,
+    130.0,
+    28.85
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 33911.607,
+      "bed_contact_mm2": 7298.223
+    }
+  ],
+  "case_mm": [
+    84,
+    130,
+    38
+  ],
+  "maximum_depth_mm": 51.5,
+  "pocket_ledge_height_mm": 5,
+  "pocket_ledge_width_mm": 8,
+  "physical_fit_verified": false,
+  "hardware_plastic_intersection_empty": true,
+  "shell_intersection_empty": true,
+  "hardware_check_shrink_mm": 0.02,
+  "joint_check_separation_mm": 0.02
+}

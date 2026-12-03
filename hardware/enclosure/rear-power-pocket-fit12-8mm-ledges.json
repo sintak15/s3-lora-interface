@@ -1,0 +1,45 @@
+{
+  "part": "fit12 8 mm ledges with original switch and USB cutouts",
+  "triangles": 3090,
+  "connected_components": 1,
+  "closed_edges": true,
+  "slot_width_mm": 18,
+  "rim_to_floor_mm": 17.9,
+  "floor_mm": 1.6,
+  "body_depth_mm": 32,
+  "maximum_depth_mm": 51.5,
+  "cavity_mm": [
+    74,
+    34
+  ],
+  "screws": 3,
+  "sha256": "4b088edc473b9099f8cfbdc05df50fd7d9e2463d28225440c95f683fb3a1e4e5",
+  "physical_fit_verified": false,
+  "source": "enclosure_rear_power_pocket_fit12_8mm_ledges.scad",
+  "source_sha256": "a58ed36ff036ec2fa2807147fdd358621f0781efc142cda05881da3560032aaa",
+  "bounds_mm": [
+    [
+      -1.0000005960464478,
+      -5.722046125811175e-07,
+      0.0
+    ],
+    [
+      77.79999542236328,
+      49.79999923706055,
+      19.5
+    ]
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 17387.081,
+      "bed_contact_mm2": 3103.171
+    }
+  ],
+  "ledge_width_mm": 8,
+  "ledge_height_mm": 5,
+  "switch_slot_mm": [
+    14.3,
+    8.85
+  ],
+  "original_cutout_geometry_preserved": true
+}

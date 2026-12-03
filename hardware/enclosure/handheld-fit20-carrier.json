@@ -1,0 +1,99 @@
+{
+  "part": "carrier",
+  "filename": "handheld-fit20-carrier.stl",
+  "dependencies_sha256": {
+    "enclosure_handheld_fit20_top_cyd.scad": "1699a6d7948328a6adc213ad18b08250e982a6b1a20058f64ba4f9c33df8b2ac",
+    "enclosure_rear_power_pocket_fit19_rotated_back.scad": "4274fea1655c35450e87c2dc90021671881bd8f446e9b5ca78019ec183f9f39a",
+    "enclosure_rear_power_pocket_fit18_lightweight.scad": "678f4d23c064827d0671979ff513484b5f5fcfc4af348d65ba706959887e7d6c",
+    "rear-power-pocket-fit18-battery.stl": "30117dbc00716604fabcfea1390e00fc6d54fc57f866eaefafbba1388c02a005"
+  },
+  "sha256": "46116f09db1c5e6126513a02e167237caeeb410ef4785353ea97ae6d8bc3f633",
+  "triangles": 1956,
+  "connected_components": 1,
+  "closed_consistently_wound": true,
+  "bounds_mm": [
+    [
+      -3.814697322468419e-07,
+      -3.814697322468419e-07,
+      -3.814697322468419e-07
+    ],
+    [
+      80.0999984741211,
+      64.19999694824219,
+      3.299999713897705
+    ]
+  ],
+  "size_mm": [
+    80.1,
+    64.2,
+    3.3
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 3147.091,
+      "bed_contact_mm2": 1875.131
+    }
+  ],
+  "case_mm": [
+    104,
+    124,
+    32
+  ],
+  "maximum_depth_mm": 57.5,
+  "cyd_xy_mm": [
+    27,
+    24
+  ],
+  "cyd_move_from_v4_mm": [
+    20,
+    13
+  ],
+  "cyd_hole_pitch_mm": [
+    42,
+    78
+  ],
+  "lower_front_margin_to_screen_mm": 31.87,
+  "cyd_pcb_seat_mm": 5.7,
+  "heltec_envelope_mm": [
+    25.7,
+    52,
+    15.3
+  ],
+  "heltec_rear_clearance_mm": 1.6,
+  "gps_receiver_provisional_envelope_mm": [
+    36.58,
+    25.93,
+    11.15
+  ],
+  "patch_faces": "top (+Y)",
+  "unchanged_pocket": "rear-power-pocket-fit18-battery.stl",
+  "pocket_position_changed": false,
+  "pocket_rotation_deg": 180,
+  "pocket_holes_mm": [
+    [
+      89.4,
+      115.4
+    ],
+    [
+      8.6,
+      115.4
+    ],
+    [
+      82.4,
+      29.6
+    ],
+    [
+      21.6,
+      29.6
+    ]
+  ],
+  "pocket_back_holes_mm": 3.2,
+  "pocket_post_pilots_mm": 2.5,
+  "physical_fit_verified": false,
+  "max_in_pocket_position_not_remodeled": true,
+  "hardware_check_empty": true,
+  "joint_check_empty": true,
+  "cable_check_empty": true,
+  "pocket_interface_check_empty": true,
+  "interference_tolerance_mm": 0.02
+}

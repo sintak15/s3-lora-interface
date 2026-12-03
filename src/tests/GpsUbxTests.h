@@ -1,6 +1,9 @@
 #pragma once
 #include "../GpsUbx.h"
 namespace GpsUbxTests {
+static_assert(GpsUbx::isQueryPacket(6,8,0) && GpsUbx::isQueryPacket(6,1,2) &&
+              !GpsUbx::isQueryPacket(6,8,6) && !GpsUbx::isQueryPacket(5,1,2) &&
+              !GpsUbx::isQueryPacket(1,7,92), "Poll echoes do not prove receiver readback");
 constexpr auto poll=GpsUbx::ratePacket(0);
 constexpr auto one=GpsUbx::ratePacket(1);
 constexpr auto five=GpsUbx::ratePacket(5);

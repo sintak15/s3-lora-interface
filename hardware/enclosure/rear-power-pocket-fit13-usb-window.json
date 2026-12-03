@@ -1,0 +1,43 @@
+{
+  "part": "fit13 enclosed USB-C window",
+  "source": "enclosure_rear_power_pocket_fit13_usb_window.scad",
+  "source_sha256": "4b604a04ef7bcf319f62be8af8c56408302359ebf73fa4ae948e7049101ef853",
+  "sha256": "2522e6bfaed9fed3a2878e46a0915cca75b4cfc02542406774c3c9a3a0ab9b40",
+  "triangles": 3090,
+  "connected_components": 1,
+  "closed_edges": true,
+  "bounds_mm": [
+    [
+      -1.0000005960464478,
+      -5.722046125811175e-07,
+      0.0
+    ],
+    [
+      77.79999542236328,
+      49.79999923706055,
+      19.5
+    ]
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 17731.802,
+      "bed_contact_mm2": 3103.171
+    }
+  ],
+  "usb_window_mm": [
+    18,
+    9.9
+  ],
+  "usb_upper_fill_mm": 3,
+  "usb_lower_fill_mm": 5,
+  "floor_mm": 1.6,
+  "ledge_width_mm": 8,
+  "ledge_height_mm": 5,
+  "switch_slot_mm": [
+    14.3,
+    8.85
+  ],
+  "screws": 3,
+  "maximum_depth_mm": 51.5,
+  "physical_fit_verified": false
+}

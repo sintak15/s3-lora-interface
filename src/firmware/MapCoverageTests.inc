@@ -1,8 +1,10 @@
 #ifdef FIRMWARE_RUN_TESTS
 // Use a uniquely named fixture tree, never alter live tiles or location history.
-static void runMapCoverageTests() {
-  if (!sdStorage.available || mapRenderWorkerRunning || mapRenderHasPendingResult() || mapDragging || usbTileUploadActive() || usbSdExportActive()) {
-    Serial.println("[test-coverage] busy/unavailable; retry after rendering/transfers"); return;
+static String mapCoverageTestReport;
+static bool runMapCoverageTests() {
+  mapCoverageTestReport = "";
+  if (!sdWritesAllowed() || mapRenderWorkerRunning || mapRenderHasPendingResult() || mapDragging || usbTileUploadActive() || usbSdExportActive()) {
+    Serial.println("[test-coverage] busy/unavailable; retry after rendering/transfers"); return false;
   }
   auto savedCoverage = mapCoverage;
   auto savedView = mapView;
@@ -10,10 +12,14 @@ static void runMapCoverageTests() {
   bool savedDetail = mapNodeDetailViewActive;
   lv_obj_t* savedPage = currentPage;
   bool all = true;
-  auto check = [&all](const char* name, bool ok) { Serial.printf("[test-coverage] %s: %s\n", name, ok ? "PASS" : "FAIL"); all &= ok; };
+  auto check = [&all](const char* name, bool ok) {
+    Serial.printf("[test-coverage] %s: %s\n", name, ok ? "PASS" : "FAIL"); all &= ok;
+    if (mapCoverageTestReport.length()) mapCoverageTestReport += ',';
+    mapCoverageTestReport += String("{\"name\":\"") + name + "\",\"passed\":" + (ok ? "true" : "false") + "}";
+  };
   char (*paths)[112] = (char (*)[112])heap_caps_malloc(20 * 112, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   uint8_t* data = (uint8_t*)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!paths || !data) { if (paths) heap_caps_free(paths); if (data) heap_caps_free(data); check("Fixture allocation", false); return; }
+  if (!paths || !data) { if (paths) heap_caps_free(paths); if (data) heap_caps_free(data); check("Fixture allocation", false); return false; }
   memset(data, 0x36, 4096);
   unsigned created = 0;
   MapRenderJob job = {};
@@ -129,5 +135,6 @@ static void runMapCoverageTests() {
   mapCenterMode = savedMode; mapNodeDetailViewActive = savedDetail;
   invalidateMapView(); showPage(savedPage, false); updateMapControls(); updateMapCoverageUi();
   Serial.printf("[test-coverage] complete: %s\n", all ? "PASS" : "FAIL");
+  return all;
 }
 #endif

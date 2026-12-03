@@ -54,6 +54,7 @@ async function testRendering() {
     environmentAvailable:true, ambientTemperatureC:-10.1, ambientHumidityPercent:65.2,
     boostVoltageAvailable:true, boostVoltage:5.01, ambientLightAvailable:true, ambientLightVoltage:0.825, ambientLightRelativePercent:25,
     linkHealth: 'stale', lastRadioResponseSec: 95,
+    sdAvailable: true, sdWriteProtected: true, sdIntegrityStatus: 'FAT copies differ',
     fuelGaugePresent: true, fuelGauge: "MAX17048", batterySource: "MAX17048 ModelGauge", batteryChargeRateValid: true, batteryChargeRatePercentHr: -2.08, batteryMeasurementAvailable: true, batteryChargingStatus: "charging", batteryRuntimeMinutes: 125,
     txHistory: [{ id: 123, destination: attack, text: attack, status: 'failed', error: attack, ageSec: 20, canRetry: true },
                 { id: attack, destination: 'test', text: 'test', status: 'acknowledged', canRetry: true }],
@@ -62,6 +63,8 @@ async function testRendering() {
   await vm.runInContext('refresh()', context);
   assert(elements.configRef.innerHTML.includes('&lt;img'));
   assert(elements.channelRef.innerHTML.includes('&lt;img'));
+  assert(elements.diagStats.innerHTML.includes('Read-only: check card'), 'A mounted card must still expose its write lockout');
+  assert(elements.diagStats.innerHTML.includes('FAT copies differ'));
   elements.chatChannel.options=[];
   vm.runInContext("currentChannels=[{index:0,name:'Public',role:'PRIMARY',enabled:true},{index:1,name:'Family',role:'SECONDARY',enabled:true}];updateChatChannels({});",context);
   assert.deepEqual(elements.chatChannel.options.map(o=>o.value),['ch:0'],'Stale Family config cannot add a chat destination');

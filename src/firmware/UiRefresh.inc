@@ -215,7 +215,7 @@ static void refreshScreenUi() {
              (unsigned long)mapRenderWorkerStarts,
              (unsigned long)mapRenderWorkerApplies,
              (unsigned long)mapRenderWorkerFailures,
-             sdStorage.status,
+             sdStatusText(),
              sdStorage.cardType,
              bytesToWholeMb(sdStorage.usedBytes),
              bytesToWholeMb(sdStorage.totalBytes),
@@ -688,7 +688,9 @@ static void refreshScreenUi() {
                (unsigned long)age);
     } else {
       int inView = localGpsSatellitesInView();
-      char visible[16], used[16];
+      char visible[16], used[16], byteAge[24];
+      if (gpsBytesFromLocal) snprintf(byteAge, sizeof(byteAge), "%lu s ago", (unsigned long)((millis() - lastLocalGpsByteMs) / 1000));
+      else strlcpy(byteAge, "never", sizeof(byteAge));
       if (inView >= 0) snprintf(visible, sizeof(visible), "%d", inView); else strlcpy(visible, "unknown", sizeof(visible));
       if (localGps.satellites.isValid() && localGps.satellites.age() <= 30000) snprintf(used, sizeof(used), "%lu", (unsigned long)localGps.satellites.value()); else strlcpy(used, "unknown", sizeof(used));
       snprintf(gpsText, sizeof(gpsText),
@@ -696,6 +698,7 @@ static void refreshScreenUi() {
                "CYD local GPS:\n"
                "RX GPIO%d at %lu baud\n"
                "Bytes: %lu\n"
+               "Last byte: %s\n"
                "Valid NMEA: %lu\n"
                "Checksum errors: %lu\n"
                "Fix sentences: %lu\n"
@@ -703,9 +706,10 @@ static void refreshScreenUi() {
                "Satellites used: %s\n\n"
                "Heltec GPS can still feed\n"
                "Meshtastic position packets.",
-               GPS_RX_PIN,
-               (unsigned long)GPS_BAUD,
+               gpsUartRxPin,
+               (unsigned long)gpsUartBaud,
                (unsigned long)gpsBytesFromLocal,
+               byteAge,
                (unsigned long)localGps.passedChecksum(),
                (unsigned long)localGps.failedChecksum(),
                (unsigned long)localGps.sentencesWithFix(), visible, used);
@@ -751,28 +755,33 @@ static void refreshScreenUi() {
 #ifdef FIRMWARE_RUN_TESTS
 // Exercise UI formatting/rendering only; this does not simulate battery discharge.
 #include "UiScrollTests.inc"
+static String uiSmokeTestReport;
 static bool runUiSmokeTests() {
+  uiSmokeTestReport = "";
   lv_obj_t* savedPage = currentPage;
   lv_obj_t* savedNavigation[8];
   memcpy(savedNavigation, navigationStack, sizeof(savedNavigation));
   uint8_t savedDepth = navigationDepth;
   bool savedGaugePresent = localBattery.voltageValid;
   bool passed = pageBattery && lblBatteryStats;
+  auto record = [&passed](const char* name, bool ok) {
+    Serial.printf("[test-ui] %s: %s\n", name, ok ? "PASS" : "FAIL"); passed &= ok;
+    if (uiSmokeTestReport.length()) uiSmokeTestReport += ',';
+    uiSmokeTestReport += String("{\"name\":\"") + name + "\",\"passed\":" + (ok ? "true" : "false") + "}";
+  };
   if (passed) {
     showPage(pageBattery, false);
     localBattery.voltageValid = true;
     refreshScreenUi();
     const char* text = lv_label_get_text(lblBatteryStats);
     bool presentOk = strstr(text, "Runtime:") && strstr(text, "PSRAM free:");
-    Serial.printf("[test-ui] Battery voltage available: %s\n", presentOk ? "PASS" : "FAIL");
-    passed &= presentOk;
+    record("Battery voltage available", presentOk);
     localBattery.voltageValid = false;
     forcePageRefresh = true;
     refreshScreenUi();
     text = lv_label_get_text(lblBatteryStats);
     bool missingOk = strstr(text, "Battery fuel gauge") && strstr(text, "PSRAM free:");
-    Serial.printf("[test-ui] Battery voltage unavailable: %s\n", missingOk ? "PASS" : "FAIL");
-    passed &= missingOk;
+    record("Battery voltage unavailable", missingOk);
   }
   localBattery.voltageValid = savedGaugePresent;
   struct ScreenCheck { lv_obj_t* page; lv_obj_t* label; const char* expected; const char* name; };
@@ -782,7 +791,7 @@ static bool runUiSmokeTests() {
     {pageMeshHealth, lblMeshHealth, "Heltec:", "Mesh Health"},
     {pageSystemInterface, lblSystemInterface, FIRMWARE_VERSION, "System Interface"},
     {pageSystemSerial, lblSystemSerial, "Last valid response:", "System Serial"},
-    {pageGps, lblMapZoom, "Zoom", "Map view"},
+    {pageGps, lblMapZoom, "Z", "Map view"},
   };
   for (const auto& check : checks) {
     bool ok = check.page && check.label;
@@ -791,8 +800,7 @@ static bool runUiSmokeTests() {
       refreshScreenUi();
       ok = strstr(lv_label_get_text(check.label), check.expected) != nullptr;
     }
-    Serial.printf("[test-ui] %s: %s\n", check.name, ok ? "PASS" : "FAIL");
-    passed &= ok;
+    record(check.name, ok);
   }
   showPage(pageLauncher, false);
   refreshScreenUi();
@@ -834,11 +842,9 @@ static bool runUiSmokeTests() {
     lv_event_send(btnNavHome, LV_EVENT_CLICKED, nullptr);
     menuOk &= currentPage == pageLauncher;
   }
-  Serial.printf("[test-ui] Launcher menu navigation: %s\n", menuOk ? "PASS" : "FAIL");
-  passed &= menuOk;
-  Serial.printf("[test-ui] Home bounds and touch targets: %s\n", layoutOk ? "PASS" : "FAIL");
-  passed &= layoutOk;
-  passed &= runUiScrollTests();
+  record("Launcher menu navigation", menuOk);
+  record("Home bounds and touch targets", layoutOk);
+  record("Scroll and text interaction regressions", runUiScrollTests());
   memcpy(navigationStack, savedNavigation, sizeof(savedNavigation));
   navigationDepth = savedDepth;
   showPage(savedPage, false);
@@ -928,7 +934,7 @@ static void printSerialDiagnostics() {
     Serial.printf(
       "[SD] available=%s status=\"%s\" type=%s card=%llu total=%llu used=%llu writes=%lu errors=%lu busy=%lu append=%lu/%lu wait=%u drop=%lu fallback=%lu trunc=%lu\n",
       sdStorage.available ? "true" : "false",
-      sdStorage.status,
+      sdStatusText(),
       sdStorage.cardType,
       (unsigned long long)sdStorage.cardSizeBytes,
       (unsigned long long)sdStorage.totalBytes,
@@ -1051,7 +1057,7 @@ static void serviceUsbSerialCommands() {
       } else if (strcmp(command, "sd") == 0) {
         Serial.printf("[sd] available=%s status=%s type=%s total=%llu used=%llu tileRoot=%s tileRootFound=%s chat=%u/%u/%u append=%lu/%lu wait=%u drop=%lu\n",
                       sdStorage.available ? "true" : "false",
-                      sdStorage.status,
+                      sdStatusText(),
                       sdStorage.cardType,
                       (unsigned long long)sdStorage.totalBytes,
                       (unsigned long long)sdStorage.usedBytes,

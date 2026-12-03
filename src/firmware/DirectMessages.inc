@@ -53,6 +53,7 @@ static void initDirectMessages() {
   SdLock lock;
   if (!lock || !sdStorage.available) { strlcpy(legacyDirectMessages, directChatLog, CHAT_SIZE); return; }
   if (!sdCardFilesystem().exists(DIRECT_THREADS_PATH)) {
+    if (!sdWritesAllowed()) { strlcpy(legacyDirectMessages, directChatLog, CHAT_SIZE); return; }
     // Old outgoing records omit recipients; retain them without inventing peers.
     if (!sdCardFilesystem().exists(DIRECT_LEGACY_PATH) && sdCardFilesystem().exists(SD_DIRECT_CHAT_PATH)) {
       sdCardFilesystem().remove(String(DIRECT_LEGACY_PATH) + ".tmp");

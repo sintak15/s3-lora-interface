@@ -106,6 +106,32 @@ struct Audit {
   }
 };
 
+// Public city-center fixture for documentation captures. It reads installed
+// tiles synchronously, never saves a fake position/map or changes preferences.
+static bool renderMapDemo() {
+  MapRenderJob job{};
+  job.lat = 44.9537; job.lon = -93.09; job.zoom = 14;
+  job.plotH = MAP_PLOT_H;
+  job.storageGeneration = mapStorageGeneration.load();
+  job.viewRevision = mapView.revision;
+  strlcpy(job.tileRoot, mapTileRoot, sizeof(job.tileRoot));
+  MapRenderResult result{};
+  renderCoveredMap(job, result);
+  if (!result.drewTiles || !result.centerTileFound) return false;
+  memcpy(mapCanvasBuf, mapWorkerBuf, MAP_CANVAS_BYTES);
+  cachedMapZoom = result.zoom; cachedMapHeight = result.plotH;
+  cachedMapTileX = result.centerTileX; cachedMapTileY = result.centerTileY;
+  cachedMapPixelX = result.centerPixelX; cachedMapPixelY = result.centerPixelY;
+  cachedMapLat = job.lat; cachedMapLon = job.lon; cachedMapTileFound = true; mapCanvasCached = true;
+  mapCoverage = result.coverage;
+  placeMapDot(MAP_DOT_COUNT - 1, job.lat, job.lon, job.lat, job.lon, result.zoom, lv_color_hex(0x3B9DFF), 10);
+  updateMapScale(); updateMapCoverageUi();
+  setReadoutText(lblMapStats, mapView.follow ? "Demo GPS\nFollowing" : "Demo GPS\nPaused");
+  lv_obj_add_flag(lblMapNotice, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_invalidate(mapCanvas);
+  return true;
+}
+
 static void handle() {
   if (!requireWebAuth()) return;
   if (uiReadInteractionActive() || landscapeKeyboardOpen || usbTileUploadActive() || usbSdExportActive()) {
@@ -113,10 +139,23 @@ static void handle() {
   }
   unsigned target = 0;
   const String requested = server.arg("screen");
+  const String variant = server.arg("case");
+  const bool mapDemo = requested == "map" && (variant == "demo" || variant == "paused");
+  if (mapDemo && (mapRenderWorkerRunning || mapRenderHasPendingResult() || !sdStorage.available)) {
+    server.send(409, "text/plain", "Map unavailable/busy"); return;
+  }
+  if (requested == "map-tests" || requested == "coverage-tests") {
+    if (mapRenderWorkerRunning || mapRenderHasPendingResult() || mapDragging) { server.send(409, "text/plain", "Map busy"); return; }
+    const bool navigation = requested == "map-tests";
+    const bool passed = navigation ? runMapNavigationTests() : runMapCoverageTests();
+    const String& checks = navigation ? mapNavigationTestReport : mapCoverageTestReport;
+    server.send(200, "application/json", String("{\"passed\":") + (passed ? "true" : "false") + ",\"checks\":[" + checks + "]}");
+    return;
+  }
   if (requested == "regressions") {
     bool home = runHomeUiTests(), ui = runUiSmokeTests();
     server.send(200, "application/json", String("{\"home\":") + (home ? "true" : "false") +
-                ",\"ui\":" + (ui ? "true" : "false") + "}");
+                ",\"ui\":" + (ui ? "true" : "false") + ",\"uiChecks\":[" + uiSmokeTestReport + "]}");
     return;
   }
   while (page(target).name && requested != page(target).name) ++target;
@@ -129,6 +168,10 @@ static void handle() {
   uint8_t savedDepth = navigationDepth;
   for (unsigned i = 0; i < savedDepth; ++i) savedNavigation[i] = index(navigationStack[i]);
   auto savedBattery = localBattery; auto savedRuntime = batteryRuntime; auto savedGps = gpsStats;
+  const auto savedMapView = mapView;
+  const auto savedMapMode = mapCenterMode;
+  const bool savedMapDetail = mapNodeDetailViewActive, savedMapFocus = mapFocusSelectedNode, savedMapNearby = mapNearbyMode;
+  const bool savedMapTesting = mapNavigationTesting;
   const auto savedListView = nodeListViewMode;
   uint32_t savedSelected = selectedNodeNum, savedResponse = lastRadioResponseMs;
   bool savedSeen = radioResponseSeen;
@@ -137,7 +180,17 @@ static void handle() {
   char savedPreview[sizeof(previewLatest)]; memcpy(savedPreview, previewLatest, sizeof(previewLatest));
   setReadableTextMode(server.arg("font") == "readable", false);
   ensureWifiLocalPage(); ensureWifiScanPage();
-  const String variant = server.arg("case");
+  if (mapDemo) {
+    mapNavigationTesting = true;
+    mapNodeDetailViewActive = mapFocusSelectedNode = mapNearbyMode = false;
+    mapCenterMode = MAP_CENTER_CURRENT_DEVICE;
+    mapView.center = {44.9537, -93.09}; mapView.hasCenter = true; mapView.zoom = 14;
+    mapView.follow = variant != "paused"; mapView.manual = !mapView.follow;
+    gpsStats.valid = true; gpsStats.latitude = 44.9537; gpsStats.longitude = -93.09;
+    gpsStats.lastUpdateMs = millis(); gpsStats.sats = 8; gpsStats.hasSats = true;
+    nodeCount = 0;
+    invalidateMapView();
+  }
   if (requested == "home" && variant != "real") {
     localBattery.voltageValid = true; localBattery.percent = 49; localBattery.chargeRateValid = true;
     localBattery.charging = false; localBattery.batteryLow = localBattery.batteryCritical = false;
@@ -160,6 +213,8 @@ static void handle() {
   if (requested == "node-detail" && nodeCount) selectedNodeNum = nodes[0].num;
   showPage(page(target).object, false);
   forcePageRefresh = true; refreshScreenUi(); lastGamesRefresh = 0; serviceGames(); lv_obj_update_layout(mainScreen);
+  const bool demoLoaded = mapDemo && renderMapDemo();
+  if (mapDemo) lv_obj_update_layout(mainScreen);
   if(requested=="public" && variant=="emoji") {
     // Display fixture only: no radio transmission, SD history or saved settings.
     setChatTextNewest(taPublicChat,
@@ -186,6 +241,7 @@ static void handle() {
   String result = "{\"screen\":\"" + requested + "\",\"font\":\"" + server.arg("font") +
                   "\",\"case\":\"" + jsonEscape(variant.c_str()) + "\",\"objects\":" + audit.count +
                   ",\"labels\":" + audit.labels + ",\"issueCount\":" + audit.issues + ",\"issues\":[" + audit.details + "]";
+  if (mapDemo) result += String(",\"demoLoaded\":") + (demoLoaded ? "true" : "false");
   if (server.arg("capture") == "1") {
     if (!testScreenPixels) testScreenPixels = (lv_color_t*)heap_caps_malloc(SCREEN_W * SCREEN_H * sizeof(lv_color_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (testScreenPixels) {
@@ -205,6 +261,10 @@ static void handle() {
   setReadableTextMode(savedReadable, false);
   for (unsigned i = 0; i < savedDepth; ++i) navigationStack[i] = page(savedNavigation[i]).object;
   navigationDepth = savedDepth; showPage(page(savedPage).object, false);
+  mapView = savedMapView; mapCenterMode = savedMapMode;
+  mapNodeDetailViewActive = savedMapDetail; mapFocusSelectedNode = savedMapFocus; mapNearbyMode = savedMapNearby;
+  mapNavigationTesting = savedMapTesting;
+  invalidateMapView();
   forcePageRefresh = true; refreshScreenUi();
   server.send(200, "application/json", result);
 }

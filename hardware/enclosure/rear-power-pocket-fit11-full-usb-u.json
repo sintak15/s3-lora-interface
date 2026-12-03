@@ -1,0 +1,18 @@
+{
+  "part": "fit11 full USB U-slot",
+  "triangles": 3082,
+  "connected_components": 1,
+  "closed_edges": true,
+  "slot_width_mm": 18,
+  "rim_to_floor_mm": 17.9,
+  "floor_mm": 1.6,
+  "body_depth_mm": 32,
+  "maximum_depth_mm": 51.5,
+  "cavity_mm": [
+    74,
+    34
+  ],
+  "screws": 3,
+  "sha256": "dcd4d14f838aa3c8dd03542a32b4c0271b7a787efff0ebaf331e137e33590a05",
+  "physical_fit_verified": false
+}

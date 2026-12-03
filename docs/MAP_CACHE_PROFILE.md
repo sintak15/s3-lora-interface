@@ -1,5 +1,8 @@
 # On-device PSRAM tile-cache profile
 
+The measurements below describe the older v0.1.84 viewport. For the current
+240 x 300 map, see the [v0.1.121 device check](DEVICE_STATUS_V121_2026-12-03.md).
+
 Measured October 16, 2026 on the connected ESP32-S3 with 8 MiB PSRAM,
 firmware v0.1.84, using its existing SD tiles. These timings cover tile assembly
 for a 224 by 136 pixel viewport, excluding display transfer and UI frame rate.

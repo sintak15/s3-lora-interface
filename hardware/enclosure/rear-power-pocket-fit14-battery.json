@@ -1,0 +1,67 @@
+{
+  "part": "cup",
+  "filename": "rear-power-pocket-fit14-battery.stl",
+  "source": "enclosure_rear_power_pocket_fit14_battery.scad",
+  "source_sha256": "813539b1e2a7cd47fc936602324b7bdaa0eade37d1b2c5f539c7229873675e11",
+  "sha256": "4efe46edeb6db05bae2ab11566be206dad09fbeb7829f4228284ea6a87e26eed",
+  "triangles": 2524,
+  "closed_edges": true,
+  "connected_components": 1,
+  "bounds_mm": [
+    [
+      -5.722046125811175e-07,
+      -5.722046125811175e-07,
+      0.0
+    ],
+    [
+      82.79999542236328,
+      86.30000305175781,
+      25.5
+    ]
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 31255.118,
+      "bed_contact_mm2": 6703.576
+    }
+  ],
+  "size_mm": [
+    82.8,
+    86.3,
+    25.5
+  ],
+  "cavity_mm": [
+    78,
+    76
+  ],
+  "pocket_projection_mm": 25.5,
+  "maximum_depth_mm": 57.5,
+  "holder_reserve_mm": [
+    76.4,
+    22.6,
+    20.9
+  ],
+  "holder_on_floor": true,
+  "holder_support_ledges": false,
+  "power_ledge_mm": [
+    7,
+    34,
+    5
+  ],
+  "usb_window_mm": [
+    18,
+    9.9
+  ],
+  "usb_lower_fill_mm": 5,
+  "usb_upper_fill_mm": 9,
+  "switch_slot_mm": [
+    14.3,
+    8.85
+  ],
+  "switch_wall": "high X",
+  "switch_center_y_mm": 74.5,
+  "physical_fit_verified": false,
+  "shell_intersection_empty": true,
+  "hardware_intersection_empty": true,
+  "interference_tolerance_mm": 0.02
+}

@@ -20,8 +20,11 @@ static void updateMapCoverageUi() {
   else {
     const auto& actual = mapCoverage.zooms[cachedMapZoom - MAP_TILE_MIN_ZOOM];
     if (!actual.complete()) snprintf(text, sizeof(text), "View %d | Partial %u/%u", cachedMapZoom, actual.available(), (unsigned)actual.area.count);
-    else snprintf(text, sizeof(text), "View %d | %s", cachedMapZoom, cachedMapZoom < mapView.zoom ? "Coarser map" : "Full area");
+    else snprintf(text, sizeof(text), "View %d | %s", cachedMapZoom, cachedMapZoom < mapView.zoom ? "Coarser" : "Full area");
   }
   setReadoutText(lblMapCoverage, text);
+  const bool warning = valid && displayed && (cachedMapZoom < mapView.zoom || !mapCoverage.zooms[cachedMapZoom - MAP_TILE_MIN_ZOOM].complete());
+  if (warning) lv_obj_clear_flag(lblMapCoverage, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(lblMapCoverage, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(lblMapCoverage);
 }

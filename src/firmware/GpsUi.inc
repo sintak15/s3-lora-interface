@@ -61,7 +61,7 @@ static void refreshGpsConfigUi() {
   char status[256];
   const Error validation = gpsConfig.validate(gpsConfigDraft);
   if (!gpsConfig.supported) {
-    strlcpy(status, "ATGM336H: receiving NMEA\nReceiver settings unavailable. GPS sharing remains available.", sizeof(status));
+    strlcpy(status, "GPS receive-only\nReceiver settings unavailable. GPS sharing remains available.", sizeof(status));
   } else if (gpsConfig.busy()) {
     snprintf(status, sizeof(status), "%s %u/%u\n%s",
              gpsConfig.operation == Operation::Read ? "Reading" : gpsConfig.operation == Operation::Save ? "Saving" : "Applying",

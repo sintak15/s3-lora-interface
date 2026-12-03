@@ -263,7 +263,11 @@ struct LocalBatteryStats {
 };
 
 struct SdStorageStats {
-  bool available = false;
+  std::atomic<bool> available{false};
+  std::atomic<bool> writeProtected{false};
+  uint32_t snapshotVerified = 0;
+  uint32_t snapshotRecoveries = 0;
+  char integrityStatus[64] = "not checked";
   uint8_t busWidth = 0;
   uint8_t mountAttempts = 0;
   uint32_t frequencyKhz = 0;
@@ -307,17 +311,15 @@ static constexpr size_t MAX_CHANNELS = 8;
 static constexpr size_t FRAME_MAX = 512;
 static constexpr int STATUS_BAR_H = 20;
 static constexpr int NAV_BAR_H = 40;
-static constexpr int MAP_PLOT_W = SCREEN_W - 16;
-static constexpr int MAP_PLOT_H_NORMAL = 136;
-static constexpr int MAP_PLOT_H_EXPANDED = 214;
-static constexpr int MAP_PLOT_H = MAP_PLOT_H_EXPANDED;
+static constexpr int MAP_PLOT_W = SCREEN_W;
+static constexpr int MAP_PLOT_H = SCREEN_H - STATUS_BAR_H;
 static constexpr size_t MAP_CANVAS_PIXELS = MAP_PLOT_W * MAP_PLOT_H;
 static constexpr size_t MAP_CANVAS_BYTES = MAP_CANVAS_PIXELS * sizeof(lv_color_t);
 static constexpr int MAP_TILE_SIZE = 256;
 static constexpr int MAP_TILE_MIN_ZOOM = 10;
 static constexpr int MAP_TILE_MAX_ZOOM = 14;
 static constexpr uint32_t MAP_CACHE_MAGIC = 0x4D415031UL;
-static constexpr uint16_t MAP_CACHE_VERSION = 1;
+static constexpr uint16_t MAP_CACHE_VERSION = 3;
 
 static constexpr size_t MAP_TILE_CACHE_SLOTS = 8;
 static constexpr size_t MAP_TILE_BYTES = MAP_TILE_SIZE * MAP_TILE_SIZE * sizeof(uint16_t);
@@ -348,7 +350,7 @@ struct MapRenderJob {
   double lat = 0.0;
   double lon = 0.0;
   int zoom = MAP_TILE_MAX_ZOOM;
-  uint16_t plotH = MAP_PLOT_H_NORMAL;
+  uint16_t plotH = MAP_PLOT_H;
   long centerTileX = 0;
   long centerTileY = 0;
   int centerPixelX = 0;
@@ -369,7 +371,7 @@ struct MapRenderResult {
   double lat = 0.0;
   double lon = 0.0;
   int zoom = MAP_TILE_MAX_ZOOM;
-  uint16_t plotH = MAP_PLOT_H_NORMAL;
+  uint16_t plotH = MAP_PLOT_H;
   long centerTileX = 0;
   long centerTileY = 0;
   int centerPixelX = 0;
@@ -773,6 +775,9 @@ static lv_obj_t* btnMapZoomIn = nullptr;
 static lv_obj_t* btnMapLocate = nullptr;
 static lv_obj_t* btnMapFollow = nullptr;
 static lv_obj_t* lblMapFollow = nullptr;
+static lv_obj_t* btnMapBack = nullptr;
+static lv_obj_t* btnMapHome = nullptr;
+static lv_obj_t* mapChrome = nullptr;
 static lv_obj_t* mapLayer = nullptr;
 static lv_obj_t* lblMapNotice = nullptr;
 static lv_obj_t* mapScale = nullptr;

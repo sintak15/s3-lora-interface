@@ -38,6 +38,7 @@ static bool powerLogDownloadActive() {
 }
 
 static bool preparePowerLogStorage() {
+  if (!sdWritesAllowed()) return false;
   PowerLogStorage storage;
   if (!sdCardFilesystem().exists(SD_POWER_LOG_ROOT) && !sdCardFilesystem().mkdir(SD_POWER_LOG_ROOT)) return false;
   if (batteryCycle.rotationPending && !PowerLog::rotate(storage)) return false;

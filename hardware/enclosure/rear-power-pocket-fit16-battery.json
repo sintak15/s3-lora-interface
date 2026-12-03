@@ -1,0 +1,102 @@
+{
+  "part": "cup",
+  "filename": "rear-power-pocket-fit16-battery.stl",
+  "source": "enclosure_rear_power_pocket_fit16_usb_open_rim.scad",
+  "source_sha256": "7a046a51003b9a22e0e56d1730bcb30e03dd005216b31dcee59f2e092c53b6df",
+  "sha256": "d85f0c5aab95a78565da0c2e5dfc6484346c074e8378b2bc0e15c60eb6ba3418",
+  "triangles": 3378,
+  "closed_edges": true,
+  "connected_components": 1,
+  "bounds_mm": [
+    [
+      -5.722046125811175e-07,
+      -5.722046125811175e-07,
+      0.0
+    ],
+    [
+      84.79999542236328,
+      92.80000305175781,
+      25.5
+    ]
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 32840.416,
+      "bed_contact_mm2": 6889.843
+    }
+  ],
+  "size_mm": [
+    84.8,
+    92.8,
+    25.5
+  ],
+  "cavity_mm": [
+    80,
+    76
+  ],
+  "pocket_projection_mm": 25.5,
+  "maximum_depth_mm": 57.5,
+  "holder_reserve_mm": [
+    76.4,
+    22.6,
+    20.9
+  ],
+  "holder_on_floor": true,
+  "holder_support_ledges": false,
+  "power_ledge_mm": [
+    8,
+    34,
+    5
+  ],
+  "board_end_bearing_mm": [
+    3,
+    3
+  ],
+  "holder_end_clearance_mm": [
+    1.8,
+    1.8
+  ],
+  "usb_window_mm": [
+    13,
+    12.9
+  ],
+  "usb_open_at_rim": true,
+  "usb_lower_fill_mm": 11,
+  "usb_upper_fill_mm": 0,
+  "switch_slot_mm": [
+    14.3,
+    8.85
+  ],
+  "switch_wall": "high X",
+  "switch_center_y_mm": 74.5,
+  "pocket_screws": 4,
+  "pocket_screw_centres_mm": [
+    [
+      21.6,
+      71.6
+    ],
+    [
+      21.6,
+      114.4
+    ],
+    [
+      82.4,
+      114.4
+    ],
+    [
+      48,
+      28.6
+    ]
+  ],
+  "usb_cable_approach_mm": [
+    30,
+    20,
+    14
+  ],
+  "added_post_usb_approach_gap_mm": 9.9,
+  "physical_fit_verified": false,
+  "shell_intersection_empty": true,
+  "hardware_intersection_empty": true,
+  "cable_approach_intersection_empty": true,
+  "interference_tolerance_mm": 0.02
+}

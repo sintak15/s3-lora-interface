@@ -97,18 +97,11 @@ static void gbDrawLine(void*, const uint8_t* pixels, uint8_t line) {
 }
 static bool saveGameBoy() {
   if (!gbRamDirty || !gbRamBytes || !gbFileName[0]) return true;
-  SdLock lock(50); if (!lock || !sdStorage.available) return false;
+  SdLock lock(50); if (!lock || !sdWritesAllowed()) return false;
   sdCardFilesystem().mkdir("/s3-lora/games"); sdCardFilesystem().mkdir(GAME_SAVE_DIR);
-  String path = String(GAME_SAVE_DIR) + "/" + gbFileName + ".sav", temp = path + ".tmp", backup = path + ".bak";
-  sdCardFilesystem().remove(temp); File file = sdCardFilesystem().open(temp, FILE_WRITE);
-  if (!file) return false;
-  bool ok = file.write(gbRam, gbRamBytes) == gbRamBytes; file.flush(); file.close();
-  if (!ok) { sdCardFilesystem().remove(temp); return false; }
-  sdCardFilesystem().remove(backup);
-  const bool hadOld = sdCardFilesystem().exists(path);
-  if (hadOld && !sdCardFilesystem().rename(path, backup)) return false;
-  if (!sdCardFilesystem().rename(temp, path)) { if (hadOld) sdCardFilesystem().rename(backup, path); return false; }
-  sdCardFilesystem().remove(backup); gbRamDirty = false; gbLastSave = millis(); return true;
+  String path = String(GAME_SAVE_DIR) + "/" + gbFileName + ".sav";
+  if (!saveSdSnapshot(path.c_str(), gbRam, gbRamBytes)) return false;
+  gbRamDirty = false; gbLastSave = millis(); return true;
 }
 static bool gamesMayLeavePage(lv_obj_t* target) {
   if (pageGameBoyPlayer && currentPage == pageGameBoyPlayer && target != pageGameBoyPlayer) {
@@ -168,12 +161,17 @@ static bool startGameBoy(const char* name) {
   if (!demo && gbRamBytes) {
     SdLock lock(100); if (!lock) { releaseGameBoy(); lv_label_set_text(romStatus, "SD busy; retry"); return false; }
     String path = String(GAME_SAVE_DIR) + "/" + name + ".sav";
-    if (!sdCardFilesystem().exists(path) && sdCardFilesystem().exists(path + ".bak")) sdCardFilesystem().rename(path + ".bak", path);
-    if (sdCardFilesystem().exists(path)) {
-      File save = sdCardFilesystem().open(path);
-      if (!save || save.size() != gbRamBytes || save.read(gbRam, gbRamBytes) != gbRamBytes) { if (save) save.close(); releaseGameBoy(); lv_label_set_text(romStatus, "Save file unreadable; original preserved"); return false; }
+    const String candidates[] = {path, path + ".bak", path + ".tmp"};
+    bool found = false, loaded = false;
+    for (unsigned i = 0; i < 3 && !loaded; ++i) {
+      found |= sdCardFilesystem().exists(candidates[i]);
+      File save = sdCardFilesystem().open(candidates[i], FILE_READ);
+      if (!save) continue;
+      loaded = save.size() == gbRamBytes && save.read(gbRam, gbRamBytes) == gbRamBytes;
       save.close();
+      if (loaded && i) sdStorage.snapshotRecoveries++;
     }
+    if (found && !loaded) { releaseGameBoy(); lv_label_set_text(romStatus, "Save file unreadable; original preserved"); return false; }
   }
   lv_canvas_set_buffer(gbCanvas, gbPixels, GameBoyInput::VIDEO_W, GameBoyInput::VIDEO_H, LV_IMG_CF_TRUE_COLOR);
   lv_obj_add_flag(gbErrorLabel, LV_OBJ_FLAG_HIDDEN);

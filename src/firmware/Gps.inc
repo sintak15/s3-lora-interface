@@ -1,10 +1,98 @@
 // Internal implementation module; included once by the main sketch.
+#include <driver/uart.h>
 static GpsUbx::Decoder gpsUbx;
-static GpsConfig::Controller gpsConfig(GPS_RECEIVER_UBLOX != 0);
+static GpsConfig::Controller gpsConfig(GpsUart::receiverControlAvailable(GPS_RECEIVER_UBLOX != 0, GPS_TX_PIN, GPS_TX_PIN >= 0));
 static uint32_t gpsUbxByteMs = 0, gpsUbxReplies = 0, gpsReportedOperation = 0;
+static uint32_t gpsUartBaud = GPS_BAUD, gpsBaudNmeaStart = 0, gpsBaudUbxStart = 0;
+static GpsUart::Capture gpsUartCapture;
+static bool gpsTxEnabled = GPS_TX_PIN >= 0, gpsRxInverted = false;
+static uint32_t gpsUbxPollEchoes = 0;
+static GpsUart::LineSample gpsLineSample;
+static bool gpsLineSampleValid = false;
+static int gpsUartRxPin = GPS_RX_PIN;
+static bool gpsRadioSuspended = false, gpsInputEnabledBeforeBegin = false;
+
+static bool beginGpsTransport(uint32_t baud, bool txEnabled, bool inverted) {
+  if (!GpsUart::validTxForRx(gpsUartRxPin, GPS_TX_PIN, txEnabled)) return false;
+  SerialGPS.end();
+  if (GPS_TX_PIN >= 0 && !txEnabled) pinMode(GPS_TX_PIN, INPUT_PULLUP);
+  SerialGPS.setRxBufferSize(4096);
+  SerialGPS.begin(baud, SERIAL_8N1, gpsUartRxPin, txEnabled ? GPS_TX_PIN : -1);
+  if (!SerialGPS) return false;
+  gpio_io_config_t config{};
+  gpsInputEnabledBeforeBegin = gpio_get_io_config((gpio_num_t)gpsUartRxPin, &config) == ESP_OK && config.ie;
+  if (gpio_input_enable((gpio_num_t)gpsUartRxPin) != ESP_OK) return false;
+  return uart_set_line_inverse(UART_NUM_1, inverted ? UART_SIGNAL_RXD_INV : 0) == ESP_OK;
+}
+
+static void initLocalGps() {
+  const uint32_t savedBaud = prefs.getUInt("gpsBaud", GPS_BAUD);
+  gpsUartBaud = GpsUart::validBaud(savedBaud) ? savedBaud : GPS_BAUD;
+  gpsTxEnabled = GPS_TX_PIN >= 0 && prefs.getBool("gpsTxEnable", true);
+  gpsRxInverted = prefs.getBool("gpsRxInv", false);
+  beginGpsTransport(gpsUartBaud, gpsTxEnabled, gpsRxInverted);
+  gpsConfig = GpsConfig::Controller(GpsUart::receiverControlAvailable(GPS_RECEIVER_UBLOX != 0, GPS_TX_PIN, gpsTxEnabled));
+}
+
+static bool setLocalGpsTransport(uint32_t baud, bool txEnabled, bool inverted) {
+  if (!GpsUart::validBaud(baud) || gpsConfig.busy() ||
+      !GpsUart::validTxForRx(gpsUartRxPin, GPS_TX_PIN, txEnabled)) return false;
+  // Change only the CYD UART. No receiver settings or nonvolatile memory writes.
+  if (!beginGpsTransport(baud, txEnabled, inverted)) {
+    beginGpsTransport(gpsUartBaud, gpsTxEnabled, gpsRxInverted);
+    return false;
+  }
+  gpsUartBaud = baud;
+  gpsTxEnabled = txEnabled;
+  gpsRxInverted = inverted;
+  gpsUartCapture.clear();
+  gpsUbx.reset();
+  gpsBaudNmeaStart = localGps.passedChecksum();
+  gpsBaudUbxStart = gpsUbxReplies;
+  gpsConfig = GpsConfig::Controller(GpsUart::receiverControlAvailable(GPS_RECEIVER_UBLOX != 0, GPS_TX_PIN, gpsTxEnabled));
+  gpsRelayFix.valid = false;
+  forcePageRefresh = true;
+  return true;
+}
+
+static bool setLocalGpsBaud(uint32_t baud) {
+  return setLocalGpsTransport(baud, gpsTxEnabled, gpsRxInverted);
+}
+
+static bool setLocalGpsRxPin(int pin) {
+  if (!GpsUart::validTestRxPin(pin, GPS_RX_PIN, LORA_RX_PIN, GPS_TX_PIN) || gpsConfig.busy()) return false;
+  if (pin == gpsUartRxPin) return true;
+  const int previous = gpsUartRxPin;
+  const bool wasSuspended = gpsRadioSuspended;
+  if (pin != GPS_RX_PIN) SerialLoRa.end();
+  gpsUartRxPin = pin;
+  if (!setLocalGpsTransport(gpsUartBaud, pin == GPS_TX_PIN ? false : gpsTxEnabled, gpsRxInverted)) {
+    gpsUartRxPin = previous;
+    beginGpsTransport(gpsUartBaud, gpsTxEnabled, gpsRxInverted);
+    if (!wasSuspended) SerialLoRa.begin(LORA_BAUD, SERIAL_8N1, LORA_RX_PIN, LORA_TX_PIN);
+    return false;
+  }
+  gpsRadioSuspended = pin != GPS_RX_PIN;
+  if (wasSuspended && !gpsRadioSuspended) {
+    SerialLoRa.setRxBufferSize(4096);
+    SerialLoRa.begin(LORA_BAUD, SERIAL_8N1, LORA_RX_PIN, LORA_TX_PIN);
+  }
+  gpsLineSampleValid = false;
+  return true;
+}
+
+static void sampleGpsRxLine() {
+  const uint32_t started = micros();
+  gpsLineSample.begin(started, gpio_get_level((gpio_num_t)gpsUartRxPin) != 0);
+  while ((uint32_t)(micros() - started) < 20000) {
+    const bool level = gpio_get_level((gpio_num_t)gpsUartRxPin) != 0;
+    gpsLineSample.observe(micros(), level);
+  }
+  gpsLineSampleValid = true;
+}
 
 static const char* gpsControlState() {
-  if (!gpsConfig.supported) return "unsupported-receiver";
+  if (!gpsConfig.supported) return GPS_RECEIVER_UBLOX ? "receive-only" : "unsupported-receiver";
   using namespace GpsConfig;
   if (gpsConfig.phase == Phase::WaitAck) return "awaiting-ack";
   if (gpsConfig.busy()) return gpsConfig.operation == Operation::Apply ? "verifying-settings" : "reading-settings";
@@ -24,7 +112,7 @@ static void serviceGpsConfig() {
   gpsConfig.tick(millis());
   if (gpsConfig.readyToSend()) {
     const auto packet = gpsConfig.outgoing();
-    if (GPS_TX_PIN < 0 || !packet.size) gpsConfig.sent(false, millis());
+    if (!gpsTxEnabled || GPS_TX_PIN < 0 || !packet.size) gpsConfig.sent(false, millis());
     else if (SerialGPS.availableForWrite() >= (int)packet.size)
       gpsConfig.sent(SerialGPS.write(packet.bytes, packet.size) == packet.size, millis());
   }
@@ -53,7 +141,7 @@ static bool handleGpsControlCommand(const char* command) {
   bool save = strcmp(command, "gps save") == 0;
   bool rate = strcmp(command, "gps rate") == 0 || strncmp(command, "gps rate ", 9) == 0;
   if (!readAll && !save && !rate) return false;
-  if (!gpsConfig.supported) { Serial.println("[GPS] ATGM336H: receive-only NMEA; receiver configuration unavailable"); return true; }
+  if (!gpsConfig.supported) { Serial.println("[GPS] Receive-only UART; receiver configuration unavailable"); return true; }
   if (gpsConfig.busy()) { Serial.println("[GPS] command pending; wait for completion"); return true; }
   bool accepted = false;
   if (readAll) accepted = gpsConfig.read(millis());
@@ -74,6 +162,10 @@ static bool handleGpsControlCommand(const char* command) {
 }
 
 static void serviceGpsUbxReply() {
+  if (GpsUbx::isQueryPacket(gpsUbx.cls, gpsUbx.id, gpsUbx.length)) {
+    ++gpsUbxPollEchoes;
+    return;
+  }
   ++gpsUbxReplies;
   gpsConfig.receive(gpsUbx.cls, gpsUbx.id, gpsUbx.payload, gpsUbx.length, millis());
   forcePageRefresh = true;
@@ -143,12 +235,16 @@ static void captureGpsRelayFix() {
 }
 
 static void appendLocalGpsHealthJson(String& json) {
-  json += "\"gpsReceiver\":\"" + String(gpsConfig.supported ? "u-blox" : "ATGM336H") + "\",";
+  json += "\"gpsReceiver\":\"" + String(GPS_RECEIVER_UBLOX ? "u-blox" : "ATGM336H") + "\",";
   json += "\"gpsConfigSupported\":" + String(gpsConfig.supported ? "true" : "false") + ",";
   bool usedKnown = localGps.satellites.isValid() && localGps.satellites.age() <= 30000;
   int inView = localGpsSatellitesInView();
-  json += "\"gpsRxPin\":" + String(GPS_RX_PIN) + ",\"gpsBaud\":" + String(GPS_BAUD) + ",";
-  json += "\"gpsTxPin\":" + String(GPS_TX_PIN) + ",\"gpsControlState\":\"" + gpsControlState() + "\",";
+  json += "\"gpsRxPin\":" + String(gpsUartRxPin) + ",\"gpsBaud\":" + String(gpsUartBaud) + ",";
+  json += "\"gpsRadioSuspended\":" + String(gpsRadioSuspended ? "true" : "false") + ",";
+  json += "\"gpsTxPin\":" + String(gpsTxEnabled ? GPS_TX_PIN : -1) + ",\"gpsControlState\":\"" + gpsControlState() + "\",";
+  json += "\"gpsTxEnabled\":" + String(gpsTxEnabled ? "true" : "false") + ",";
+  json += "\"gpsRxInverted\":" + String(gpsRxInverted ? "true" : "false") + ",";
+  json += "\"gpsUbxPollEchoes\":" + String(gpsUbxPollEchoes) + ",";
   json += "\"gpsMeasurementPeriodMs\":" + (gpsConfig.current.has(GpsConfig::Field::Rate) ? String(GpsConfig::read16(gpsConfig.current.rate)) : String("null")) + ",";
   json += "\"gpsUbxReplies\":" + String(gpsUbxReplies) + ",\"gpsUbxChecksumErrors\":" + String(gpsUbx.bad) + ",";
   const auto& receiver = gpsConfig.current;
@@ -250,6 +346,7 @@ static void pollLocalGps() {
   if(gpsUbx.state && (uint32_t)(now-gpsUbxByteMs)>250) gpsUbx.reset();
   while (SerialGPS.available()) {
     char c = (char)SerialGPS.read();
+    gpsUartCapture.add((uint8_t)c);
     gpsBytesFromLocal++;
     lastLocalGpsByteMs = millis();
     bool binary=gpsUbx.consume((uint8_t)c);

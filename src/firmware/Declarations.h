@@ -178,11 +178,11 @@ static MapCoverage::Profile probeMapCoverage(const MapRenderJob& job);
 static void renderCoveredMap(MapRenderJob job, MapRenderResult& result);
 static void updateMapCoverageUi();
 #ifdef FIRMWARE_RUN_TESTS
-static void runMapCoverageTests();
+static bool runMapCoverageTests();
 #endif
 static bool mapDevicePosition(double& lat, double& lon, char* source, size_t sourceSize);
 #ifdef FIRMWARE_RUN_TESTS
-static void runMapNavigationTests();
+static bool runMapNavigationTests();
 #endif
 static void clearUiObjectPointers();
 static lv_obj_t* makeActionButton(lv_obj_t* parent, const char* text, int y, lv_event_cb_t cb);

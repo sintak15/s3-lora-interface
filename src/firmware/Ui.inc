@@ -248,6 +248,8 @@ static void showPage(lv_obj_t* target, bool remember) {
     chatScrollToNewestPending = true;
   currentPage = target;
   if (navBar) {
+    if (target == pageGps) lv_obj_add_flag(navBar, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(navBar, LV_OBJ_FLAG_HIDDEN);
     bool emulator = target == pageGameBoyPlayer;
     lv_obj_align(navBar, emulator ? LV_ALIGN_TOP_LEFT : LV_ALIGN_BOTTOM_MID, 0, emulator ? STATUS_BAR_H : 0);
     lv_obj_set_style_border_side(navBar, emulator ? LV_BORDER_SIDE_BOTTOM : LV_BORDER_SIDE_TOP, 0);
@@ -299,7 +301,7 @@ static void showPage(lv_obj_t* target, bool remember) {
 }
 
 static int activeMapPlotHeight() {
-  return MAP_PLOT_H_NORMAL;
+  return MAP_PLOT_H;
 }
 
 static void invalidateMapView() {
@@ -317,7 +319,7 @@ static void invalidateMapView() {
 static void updateMapControls() {
   if (!lblMapZoom) return;
   char text[24];
-  snprintf(text, sizeof(text), "Zoom %d\nCoverage", mapView.zoom);
+  snprintf(text, sizeof(text), "Z%d", mapView.zoom);
   lv_label_set_text(lblMapZoom, text);
   if (mapView.zoom <= MAP_TILE_MIN_ZOOM) lv_obj_add_state(btnMapZoomOut, LV_STATE_DISABLED);
   else lv_obj_clear_state(btnMapZoomOut, LV_STATE_DISABLED);
@@ -406,6 +408,8 @@ static void mapDragEvent(lv_event_t* e) {
     mapDragMoved = false;
   }
 }
+
+#include "MapScreen.inc"
 
 static void clearUiObjectPointers() {
   clearGamesUiPointers();
@@ -509,6 +513,7 @@ static void clearUiObjectPointers() {
   lblGpsStats = nullptr;
   lblMapStats = nullptr;
   lblMapZoom = btnMapZoomOut = btnMapZoomIn = btnMapLocate = btnMapFollow = lblMapFollow = nullptr;
+  btnMapBack = btnMapHome = mapChrome = nullptr;
   btnMapCoverage = lblMapCoverage = lblMapCoverageSummary = nullptr;
   memset(lblMapCoverageRows, 0, sizeof(lblMapCoverageRows));
   mapLayer = lblMapNotice = mapScale = lblMapScale = mapScaleBar = mapScaleEnd = nullptr;
@@ -1765,118 +1770,7 @@ static void buildScreenUi() {
   styleBoundedLabel(lblMsgDiagDetail, lv_pct(100), COLOR_TEXT, LV_LABEL_LONG_WRAP);
   lv_obj_align(lblMsgDiagDetail, LV_ALIGN_TOP_LEFT, 2, 292);
 
-  // Fixed layout: dragging belongs to the map, never to a scrolling page.
-  lv_obj_clear_flag(pageGps, LV_OBJ_FLAG_SCROLLABLE);
-  auto mapButton = [](const char* text, int x, int y, int width, lv_event_cb_t callback) {
-    lv_obj_t* button = lv_btn_create(pageGps);
-    lv_obj_set_pos(button, x, y);
-    lv_obj_set_size(button, width, 44);
-    styleDarkObject(button, COLOR_PANEL);
-    styleDarkBorder(button, COLOR_BORDER);
-    lv_obj_set_style_radius(button, 6, 0);
-    lv_obj_set_style_pad_all(button, 2, 0);
-    lv_obj_set_style_border_color(button, lv_color_hex(COLOR_ACCENT), LV_STATE_CHECKED);
-    lv_obj_set_style_bg_opa(button, LV_OPA_50, LV_STATE_DISABLED);
-    lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* label = lv_label_create(button);
-    styleBoundedLabel(label, width - 4, COLOR_TEXT);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text(label, text);
-    lv_obj_center(label);
-    return button;
-  };
-  btnMapZoomOut = mapButton("-", 0, 0, 64, [](lv_event_t*) { setMapZoom(mapView.zoom - 1); });
-  btnMapZoomIn = mapButton("+", 166, 0, 64, [](lv_event_t*) { setMapZoom(mapView.zoom + 1); });
-  btnMapCoverage = mapButton("Zoom 14\nCoverage", 68, 0, 94, [](lv_event_t*) {
-    showPage(pageMapCoverage);
-    lastMapUiRefreshMs = 0;
-    refreshMapUi();
-  });
-  lblMapZoom = lv_obj_get_child(btnMapCoverage, 0);
-  lv_label_set_long_mode(lblMapZoom, LV_LABEL_LONG_WRAP);
-  btnMapLocate = mapButton("My location", 0, 188, 111, [](lv_event_t*) { setMapFollow(true); });
-  btnMapFollow = mapButton("Follow on", 119, 188, 111, [](lv_event_t*) { setMapFollow(!mapView.follow); });
-  lblMapFollow = lv_obj_get_child(btnMapFollow, 0);
-
-  mapPlot = makePanel(pageGps);
-  lv_obj_set_size(mapPlot, MAP_PLOT_W, activeMapPlotHeight());
-  lv_obj_align(mapPlot, LV_ALIGN_TOP_MID, 0, 48);
-  lv_obj_set_style_bg_color(mapPlot, lv_color_hex(COLOR_INPUT), 0);
-  lv_obj_set_style_pad_all(mapPlot, 0, 0);
-  lv_obj_clear_flag(mapPlot, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(mapPlot, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK);
-  lv_obj_add_event_cb(mapPlot, mapDragEvent, LV_EVENT_ALL, nullptr);
-  mapLayer = lv_obj_create(mapPlot);
-  lv_obj_remove_style_all(mapLayer);
-  lv_obj_set_pos(mapLayer, 0, 0);
-  lv_obj_set_size(mapLayer, MAP_PLOT_W, MAP_PLOT_H);
-  lv_obj_clear_flag(mapLayer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-  if (mapCanvasBuf) {
-    mapCanvas = lv_canvas_create(mapLayer);
-    lv_canvas_set_buffer(mapCanvas, mapCanvasBuf, MAP_PLOT_W, MAP_PLOT_H, LV_IMG_CF_TRUE_COLOR);
-    lv_canvas_fill_bg(mapCanvas, lv_color_hex(0x09182A), LV_OPA_COVER);
-    lv_obj_set_pos(mapCanvas, 0, 0);
-    lv_obj_clear_flag(mapCanvas, LV_OBJ_FLAG_CLICKABLE);
-  }
-  for (size_t i = 0; i < MAP_DOT_COUNT; i++) {
-    mapDots[i] = lv_obj_create(mapLayer);
-    styleDarkObject(mapDots[i], COLOR_ACCENT);
-    lv_obj_set_size(mapDots[i], 8, 8);
-    lv_obj_set_style_radius(mapDots[i], LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(mapDots[i], 0, 0);
-    lv_obj_set_style_bg_color(mapDots[i], lv_color_hex(COLOR_ACCENT), 0);
-    lv_obj_add_flag(mapDots[i], LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(mapDots[i], LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(mapDots[i], LV_OBJ_FLAG_CLICKABLE);
-  }
-  mapScale = lv_obj_create(mapPlot);
-  lv_obj_set_size(mapScale, 90, 29);
-  lv_obj_align(mapScale, LV_ALIGN_BOTTOM_LEFT, 4, -4);
-  styleDarkObject(mapScale, COLOR_BG);
-  lv_obj_set_style_bg_opa(mapScale, LV_OPA_80, 0);
-  lv_obj_set_style_border_width(mapScale, 0, 0);
-  lv_obj_set_style_pad_all(mapScale, 0, 0);
-  lv_obj_set_style_radius(mapScale, 3, 0);
-  lv_obj_clear_flag(mapScale, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-  lblMapScale = lv_label_create(mapScale);
-  styleBoundedLabel(lblMapScale, 82, COLOR_TEXT);
-  lv_obj_set_pos(lblMapScale, 4, 0);
-  mapScaleBar = lv_obj_create(mapScale);
-  lv_obj_remove_style_all(mapScaleBar);
-  lv_obj_set_pos(mapScaleBar, 4, 23);
-  lv_obj_set_size(mapScaleBar, 60, 2);
-  styleDarkObject(mapScaleBar, COLOR_TEXT);
-  mapScaleEnd = lv_obj_create(mapScale);
-  lv_obj_remove_style_all(mapScaleEnd);
-  lv_obj_set_pos(mapScaleEnd, 63, 19);
-  lv_obj_set_size(mapScaleEnd, 1, 6);
-  styleDarkObject(mapScaleEnd, COLOR_TEXT);
-  lv_obj_t* scaleStart = lv_obj_create(mapScale);
-  lv_obj_remove_style_all(scaleStart);
-  lv_obj_set_pos(scaleStart, 4, 19);
-  lv_obj_set_size(scaleStart, 1, 6);
-  styleDarkObject(scaleStart, COLOR_TEXT);
-  for (auto* child : {lblMapScale, mapScaleBar, mapScaleEnd, scaleStart}) lv_obj_clear_flag(child, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(mapScale, LV_OBJ_FLAG_HIDDEN);
-  lblMapNotice = lv_label_create(mapPlot);
-  styleBoundedLabel(lblMapNotice, MAP_PLOT_W - 16, COLOR_TEXT, LV_LABEL_LONG_WRAP);
-  lv_obj_set_style_text_align(lblMapNotice, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_bg_color(lblMapNotice, lv_color_hex(COLOR_BG), 0);
-  lv_obj_set_style_bg_opa(lblMapNotice, LV_OPA_80, 0);
-  lv_label_set_text(lblMapNotice, "Waiting for location");
-  lv_obj_center(lblMapNotice);
-  lv_obj_clear_flag(lblMapNotice, LV_OBJ_FLAG_CLICKABLE);
-  lblMapCoverage = lv_label_create(mapPlot);
-  styleBoundedLabel(lblMapCoverage, MAP_PLOT_W - 8, COLOR_TEXT);
-  lv_obj_set_pos(lblMapCoverage, 3, 2);
-  lv_obj_set_style_bg_color(lblMapCoverage, lv_color_hex(COLOR_BG), 0);
-  lv_obj_set_style_bg_opa(lblMapCoverage, LV_OPA_80, 0);
-  lv_obj_clear_flag(lblMapCoverage, LV_OBJ_FLAG_CLICKABLE);
-  lblMapStats = lv_label_create(pageGps);
-  styleBoundedLabel(lblMapStats, 230, COLOR_MUTED);
-  setReadoutText(lblMapStats, "Waiting for location");
-  lv_obj_set_pos(lblMapStats, 0, 236);
-  updateMapControls();
+  buildMapScreen();
 
   makePageTitle(pageMapCoverage, "Map coverage");
   lblMapCoverageSummary = lv_label_create(pageMapCoverage);

@@ -6,7 +6,7 @@
 #include "config/device_config.example.h"
 #endif
 
-#define FIRMWARE_VERSION "v0.1.114"
+#define FIRMWARE_VERSION "v0.1.121"
 
 #ifndef DEVICE_NAME
 #define DEVICE_NAME "s3-lora-interface"
@@ -24,19 +24,15 @@
 #define LORA_UART_NUM 2
 #define LORA_BAUD 115200
 
-// GPS TX -> CYD GPIO3; CYD GPIO2 -> GPS RX.
+// M8N GPS TX -> CYD GPIO2. GPS RX is disconnected; no CYD transmit pin.
 // The Heltec receives CYD positions through the radio UART, with no direct GPS wire.
-#define GPS_RX_PIN 3
-// ATGM336H receive-only NMEA. Set to 1 only with a legacy u-blox receiver.
+#define GPS_RX_PIN 2
+// Receiver identity is independent of the receive-only UART wiring.
 #ifndef GPS_RECEIVER_UBLOX
-#define GPS_RECEIVER_UBLOX 0
+#define GPS_RECEIVER_UBLOX 1
 #endif
 // Explicit RX pin plus TX=-1 creates an RX-only UART in the pinned core.
-#if GPS_RECEIVER_UBLOX
-#define GPS_TX_PIN 2
-#else
 #define GPS_TX_PIN -1
-#endif
 #define GPS_BAUD 9600
 
 // 2.8 inch ESP32-S3 ILI9341 display and capacitive touch.
@@ -119,7 +115,7 @@
 #define FORCE_INTERFACE_SETTINGS 0
 #endif
 
-// AM2302 reuses GPIO2 only with RX-only GPS. No UART0/USB header wiring.
+// GPS owns GPIO2; keep the absent AM2302 disabled in the device configuration.
 #ifndef AM2302_DATA_PIN
 #if GPS_RECEIVER_UBLOX
 #define AM2302_DATA_PIN -1

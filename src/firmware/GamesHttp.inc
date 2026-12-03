@@ -8,7 +8,7 @@ static String gameUploadMessage = "No ROM received";
 static bool gameUploadActive = false, gameUploadSeen = false;
 static void gameUploadCleanup() {
   SdLock lock(50);
-  if (lock) { if (gameUploadFile) gameUploadFile.close(); sdCardFilesystem().remove(String(GAME_ROM_DIR) + "/.upload.part"); }
+  if (lock) { if (gameUploadFile) gameUploadFile.close(); if (sdWritesAllowed()) sdCardFilesystem().remove(String(GAME_ROM_DIR) + "/.upload.part"); }
   gameUploadActive = false;
 }
 static void handleGameUpload() {
@@ -20,7 +20,7 @@ static void handleGameUpload() {
     gameUploadSeen = true; gameUploadCode = 400; gameUploadMessage = "Upload incomplete"; gameUploadBytes = 0;
     memset(gameUploadHeader, 0, sizeof(gameUploadHeader)); gameUploadName = upload.filename;
     if (!RomFiles::validName(gameUploadName.c_str())) { gameUploadMessage = "Use a .gb filename up to 64 characters; letters, numbers, spaces, dash, underscore and dot"; return; }
-    if (!sdStorage.available) { gameUploadCode = 503; gameUploadMessage = String("SD not mounted: ") + sdStorage.status + ". Open SD Storage and retry mounting."; return; }
+    if (!sdWritesAllowed()) { gameUploadCode = 503; gameUploadMessage = "SD unavailable or write-protected; check SD Storage."; return; }
     if (usbTileUploadActive() || usbSdExportActive()) { gameUploadCode = 409; gameUploadMessage = "SD busy with a USB transfer"; return; }
     SdLock lock(50); if (!lock) { gameUploadCode = 409; gameUploadMessage = "SD busy"; return; }
     sdCardFilesystem().mkdir("/s3-lora"); sdCardFilesystem().mkdir("/s3-lora/games"); sdCardFilesystem().mkdir(GAME_ROM_DIR);
@@ -115,7 +115,7 @@ static void registerGamesRoutes() {
     String name = server.arg("name");
     if (!RomFiles::validName(name.c_str())) { server.send(400, "text/plain", "Invalid ROM name"); return; }
     if (gameUploadActive || (gbRunning && name == gbFileName)) { server.send(409, "text/plain", "ROM is in use"); return; }
-    SdLock lock(50); if (!lock || !sdStorage.available) { server.send(503, "text/plain", "SD unavailable"); return; }
+    SdLock lock(50); if (!lock || !sdWritesAllowed()) { server.send(503, "text/plain", "SD unavailable or write-protected"); return; }
     String path = String(GAME_ROM_DIR) + "/" + name;
     if (!sdCardFilesystem().exists(path)) { server.send(404, "text/plain", "ROM not found"); return; }
     server.send(sdCardFilesystem().remove(path) ? 200 : 500, "text/plain", "ROM deletion finished; save files retained");

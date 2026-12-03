@@ -3,6 +3,10 @@
 #include <stddef.h>
 
 namespace GpsUbx {
+// Echoed polls are checksum-valid packets, but contain no receiver readback.
+constexpr bool isQueryPacket(uint8_t cls, uint8_t id, uint16_t length) {
+  return !length || (cls == 6 && ((id == 1 && length == 2) || (id == 0 && length == 1)));
+}
 static constexpr size_t MAX_CONFIG_PAYLOAD = 36;
 struct Packet { uint8_t bytes[MAX_CONFIG_PAYLOAD + 8]{}; size_t size = 0; };
 constexpr Packet packet(uint8_t cls, uint8_t id, const uint8_t* payload = nullptr, size_t length = 0) {

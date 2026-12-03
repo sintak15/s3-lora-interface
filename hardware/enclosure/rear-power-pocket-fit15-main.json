@@ -1,0 +1,101 @@
+{
+  "part": "shell",
+  "filename": "rear-power-pocket-fit15-main.stl",
+  "source": "enclosure_rear_power_pocket_fit15_battery_clearance.scad",
+  "source_sha256": "732fce05e8c63e737029ff89a62bb1b5bd98e7069c647672e34f37129f7da256",
+  "sha256": "5e1394507443e1c8c44a33fe7ee741b89bb177a8af2050e00eb230a25804e72f",
+  "triangles": 4446,
+  "closed_edges": true,
+  "connected_components": 1,
+  "bounds_mm": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      104.0,
+      124.0,
+      16.0
+    ]
+  ],
+  "bodies": [
+    {
+      "volume_mm3": 28681.676,
+      "bed_contact_mm2": 6773.012
+    }
+  ],
+  "size_mm": [
+    104.0,
+    124.0,
+    16.0
+  ],
+  "cavity_mm": [
+    80,
+    76
+  ],
+  "pocket_projection_mm": 25.5,
+  "maximum_depth_mm": 57.5,
+  "holder_reserve_mm": [
+    76.4,
+    22.6,
+    20.9
+  ],
+  "holder_on_floor": true,
+  "holder_support_ledges": false,
+  "power_ledge_mm": [
+    8,
+    34,
+    5
+  ],
+  "board_end_bearing_mm": [
+    3,
+    3
+  ],
+  "holder_end_clearance_mm": [
+    1.8,
+    1.8
+  ],
+  "usb_window_mm": [
+    18,
+    9.9
+  ],
+  "usb_lower_fill_mm": 5,
+  "usb_upper_fill_mm": 9,
+  "switch_slot_mm": [
+    14.3,
+    8.85
+  ],
+  "switch_wall": "high X",
+  "switch_center_y_mm": 74.5,
+  "pocket_screws": 4,
+  "pocket_screw_centres_mm": [
+    [
+      21.6,
+      71.6
+    ],
+    [
+      21.6,
+      114.4
+    ],
+    [
+      82.4,
+      114.4
+    ],
+    [
+      48,
+      28.6
+    ]
+  ],
+  "usb_cable_approach_mm": [
+    30,
+    20,
+    14
+  ],
+  "added_post_usb_approach_gap_mm": 9.9,
+  "physical_fit_verified": false,
+  "shell_intersection_empty": true,
+  "hardware_intersection_empty": true,
+  "cable_approach_intersection_empty": true,
+  "interference_tolerance_mm": 0.02
+}

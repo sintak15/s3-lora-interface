@@ -155,7 +155,22 @@ static void appendBatteryStatusJson(String& json) {
 
 static void appendSdStatusJson(String& json) {
   json += "\"sdAvailable\":" + String(sdStorage.available ? "true" : "false") + ",";
-  json += "\"sdStatus\":\"" + jsonEscape(sdStorage.status) + "\",";
+  json += "\"sdStatus\":\"" + jsonEscape(sdStatusText()) + "\",";
+  json += "\"sdWriteProtected\":" + String(sdStorage.writeProtected ? "true" : "false") + ",";
+  json += "\"sdIntegrityStatus\":\"" + jsonEscape(sdStorage.integrityStatus) + "\",";
+  json += "\"sdWriteVerification\":" + String(GptStorage::mounted ? "true" : "false") + ",";
+  // All block IO also holds SdLock. Snapshot counters without racing its worker.
+  static SdIntegrity::Health integrity;
+  { SdLock lock(0); if (lock) integrity = GptStorage::volume.health; }
+  json += "\"sdFatChecked\":" + String(GptStorage::mounted && integrity.fatChecked ? "true" : "false") + ",";
+  json += "\"sdReadRetries\":" + String(integrity.readRetries) + ",";
+  json += "\"sdReadErrors\":" + String(integrity.readErrors) + ",";
+  json += "\"sdVerifiedSectors\":" + String(integrity.verifiedSectors) + ",";
+  json += "\"sdBlockWriteErrors\":" + String(integrity.writeErrors) + ",";
+  json += "\"sdMetadataErrors\":" + String(integrity.metadataErrors) + ",";
+  json += "\"sdIntegrityFaultSector\":" + String(integrity.faultSector) + ",";
+  json += "\"sdSnapshotVerified\":" + String(sdStorage.snapshotVerified) + ",";
+  json += "\"sdSnapshotRecoveries\":" + String(sdStorage.snapshotRecoveries) + ",";
   json += "\"sdType\":\"" + jsonEscape(sdStorage.cardType) + "\",";
   json += "\"sdBusWidth\":" + String(sdStorage.busWidth) + ",";
   json += "\"sdFrequencyKhz\":" + String(sdStorage.frequencyKhz) + ",";
@@ -704,8 +719,8 @@ static void handleStatusSnapshot() {
     return;
   }
   String json = buildStatusJson();
-  if (!sdStorage.available) {
-    server.send(503, "text/plain", "SD card not available");
+  if (!sdWritesAllowed()) {
+    server.send(503, "text/plain", "SD card unavailable or write-protected");
     return;
   }
   bool ok = false;
@@ -715,22 +730,9 @@ static void handleStatusSnapshot() {
       server.send(503, "text/plain", "SD card busy");
       return;
     }
-    if (sdCardFilesystem().exists(SD_STATUS_SNAPSHOT_PATH)) sdCardFilesystem().remove(SD_STATUS_SNAPSHOT_PATH);
-    File file = sdCardFilesystem().open(SD_STATUS_SNAPSHOT_PATH, FILE_WRITE);
-    if (!file) {
-      sdStorage.writeErrors++;
-      strlcpy(sdStorage.status, "snapshot open failed", sizeof(sdStorage.status));
-      server.send(500, "text/plain", "snapshot open failed");
-      return;
-    }
-    ok = file.print(json);
-    file.close();
+    ok = saveSdSnapshot(SD_STATUS_SNAPSHOT_PATH, (const uint8_t*)json.c_str(), json.length());
     if (ok) {
-      sdStorage.writes++;
       strlcpy(sdStorage.status, "snapshot saved", sizeof(sdStorage.status));
-    } else {
-      sdStorage.writeErrors++;
-      strlcpy(sdStorage.status, "snapshot write failed", sizeof(sdStorage.status));
     }
   }
   if (ok) {
@@ -744,7 +746,7 @@ static void handleStatusSnapshot() {
 struct SdDownload {
   NetworkClient client;
   File file;
-  const char* path = nullptr;
+  String path;
   size_t remaining = 0;
   size_t buffered = 0;
   size_t offset = 0;
@@ -757,7 +759,7 @@ struct SdDownload {
 static SdDownload sdDownload;
 
 static bool sdDownloadPathActive(const char* path) {
-  return sdDownload.active && sdDownload.path && strcmp(sdDownload.path, path) == 0;
+  return path && sdDownload.active && sdDownload.path == path;
 }
 
 static void finishSdDownload() {
@@ -772,7 +774,7 @@ static void finishSdDownload() {
   sdDownload.memoryOffset = 0;
   sdDownload.client.stop();
   sdDownload.active = false;
-  sdDownload.path = nullptr;
+  sdDownload.path = "";
 }
 
 static void serviceSdDownload() {
@@ -1081,7 +1083,9 @@ static void handleFirmwareUpdateDone() {
 #include "DirectMessagesHttp.inc"
 #include "SdMirrorHttp.inc"
 #include "EmojiHttp.inc"
+#include "GpsHttp.inc"
 static void registerWebRoutes() {
+  registerGpsRoutes();
   registerEmojiRoutes();
   registerGamesRoutes();
   registerDirectMessageRoutes();
@@ -1178,7 +1182,7 @@ static void registerWebRoutes() {
     }
     initSdStorage();
     initEmojiAssets();
-    server.send(sdStorage.available ? 200 : 503, "text/plain", sdStorage.status);
+    server.send(sdStorage.available ? 200 : 503, "text/plain", sdStatusText());
   });
   server.on("/nodes/clear", HTTP_POST, []() {
     if (!requireWebAuth()) return;
