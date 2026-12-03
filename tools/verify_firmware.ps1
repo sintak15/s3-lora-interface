@@ -8,6 +8,8 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 & $Python (Join-Path $repo 'tools/check_repo.py')
 if ($LASTEXITCODE -ne 0) { throw 'Repository consistency checks failed.' }
+& $Python (Join-Path $repo 'tools/build_prediction_dictionary.py') --check
+if ($LASTEXITCODE -ne 0) { throw 'Prediction dictionary reproduction check failed.' }
 if (-not $ArduinoCli) {
   $command = Get-Command arduino-cli -ErrorAction SilentlyContinue
   if ($command) { $ArduinoCli = $command.Source }

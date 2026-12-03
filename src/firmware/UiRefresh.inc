@@ -755,6 +755,7 @@ static void refreshScreenUi() {
 #ifdef FIRMWARE_RUN_TESTS
 // Exercise UI formatting/rendering only; this does not simulate battery discharge.
 #include "UiScrollTests.inc"
+#include "KeyboardPredictionTests.inc"
 static String uiSmokeTestReport;
 static bool runUiSmokeTests() {
   uiSmokeTestReport = "";

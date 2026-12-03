@@ -218,6 +218,7 @@ Implementation lives in `src/firmware/`:
 | `Network.inc` | Event logs, preferences, WiFi, and scanning |
 | `DisplaySettings.inc`, `Audio.inc` | Display settings and notification audio |
 | `Ui.inc`, `UiRefresh.inc` | Touch UI construction and updates |
+| `TextPredictionUi.inc` | Offline word suggestions and explicit draft edits |
 | `Map.inc` | Offline map cache and render worker |
 | `TileCache.inc`, `MapBenchmark.inc` | Tile LRU cache and read-only profiling |
 | `MapUi.inc`, `MapCoverage.inc`, `MapCoverageUi.inc` | Navigation, coverage and map UI |
@@ -233,6 +234,11 @@ are explicit, rather than depending on Arduino-generated prototypes.
 `src/Reliability.h` contains the platform-independent framing and integer parser;
 `src/WebValidation.inc` defines route-specific numeric limits.
 `src/NotificationSound.h` owns sound IDs, labels, patterns and rounded envelopes.
+`src/TextPrediction.h` owns bounded word completion, contextual next-word
+suggestions and UTF-8 cursor conversion. `src/PredictionDictionary.h` is
+generated offline from licensed, vendored word data. The verifier checks
+`python tools/build_prediction_dictionary.py --check`; see
+[predictive typing](PREDICTIVE_TEXT.md) for reproduction and device tests.
 `src/GpsConfig.h` owns the portable GPS command state machine and validation;
 `src/GpsUbx.h` builds and decodes bounded UBX packets.
 `src/GpsRelay.h` owns GPS sharing freshness/cadence, local packet construction,
@@ -276,7 +282,7 @@ python tools/check_display_layout.py --base-url http://192.168.1.192 --auth-file
 
 The tool checks 37 screens in both Normal and Readable modes, additional Home
 states and detailed node rows. It saves coordinates/issues and CRC-verified
-240×320 PNG captures. Single-screen checks accept `--screen home --font readable
+240×320 PNG captures (320×240 for landscape keyboards). Single-screen checks accept `--screen home --font readable
 --case runtime`. Nonzero exit status means overlaps, clipping or truncated
 essential Home values were found. Readout pages are checked below the fold;
 nested scroll viewports and the separate navigation layer are accounted for.

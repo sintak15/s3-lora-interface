@@ -40,13 +40,15 @@ def inspect(screen, font, case='real', capture=False):
     (folder / f'{name}.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
     if capture:
         raw = request('/diagnostics/ui-frame')
-        assert len(raw) == 240 * 320 * 2 and zlib.crc32(raw) == result['frameCrc']
-        pixels = bytearray(240 * 320 * 3)
-        for i in range(240 * 320):
+        width, height = result.get('frameWidth', 240), result.get('frameHeight', 320)
+        assert (width, height) in [(240, 320), (320, 240)]
+        assert len(raw) == width * height * 2 and zlib.crc32(raw) == result['frameCrc']
+        pixels = bytearray(width * height * 3)
+        for i in range(width * height):
             value = raw[i*2] | raw[i*2+1] << 8
             r, g, b = value >> 11, (value >> 5) & 63, value & 31
             pixels[i*3:i*3+3] = bytes(((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)))
-        Image.frombytes('RGB', (240,320), bytes(pixels)).save(folder / f'{name}.png')
+        Image.frombytes('RGB', (width, height), bytes(pixels)).save(folder / f'{name}.png')
     print(json.dumps(dict(screen=screen, font=font, case=case, labels=result['labels'], issues=result['issueCount'])), flush=True)
     return result
 

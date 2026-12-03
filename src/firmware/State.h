@@ -723,6 +723,7 @@ static lv_obj_t* homeLinkIcon = nullptr;
 #ifdef FIRMWARE_RUN_TESTS
 static lv_color_t* testScreenPixels = nullptr;
 static uint32_t testScreenCapturedMs = 0;
+static uint16_t testScreenWidth = SCREEN_W, testScreenHeight = SCREEN_H;
 #endif
 static lv_obj_t* lblTilePublic = nullptr;
 static lv_obj_t* lblTilePrivate = nullptr;
@@ -808,6 +809,13 @@ static lv_obj_t* keyboardScreen = nullptr;
 static lv_obj_t* keyboardPrompt = nullptr;
 static lv_obj_t* keyboardText = nullptr;
 static lv_obj_t* landscapeKeyboard = nullptr;
+static lv_obj_t* keyboardSuggestionRow = nullptr;
+static lv_obj_t* keyboardSuggestionButtons[TextPrediction::choices] = {};
+static lv_obj_t* keyboardSuggestionHint = nullptr;
+static lv_obj_t* keyboardByteCount = nullptr;
+static TextPrediction::Result keyboardSuggestions;
+static bool keyboardPredictionEnabled = false, keyboardPredictionUpdating = false;
+static uint32_t keyboardPredictionLastUs = 0, keyboardPredictionMaxUs = 0;
 static bool landscapeKeyboardOpen = false;
 static bool landscapeKeyboardSendsMessage = true;
 static bool wifiLocalPageBuilt = false;

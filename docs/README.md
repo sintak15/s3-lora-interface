@@ -12,7 +12,8 @@ historical.
 ## Firmware and operation
 
 - [Build, verification and source layout](BUILD.md)
-- [v0.1.121 installed: full map, floating controls, RX-only GPS and SD safeguards](DEVICE_STATUS_V121_2026-12-03.md)
+- [CYD word completion and next-word suggestions](PREDICTIVE_TEXT.md)
+- [Earlier v0.1.121: full map, floating controls, RX-only GPS and SD safeguards](DEVICE_STATUS_V121_2026-12-03.md)
 - [Earlier v0.1.114: richer UI, emoji and Central time](DEVICE_STATUS_V114_2026-11-16.md)
 - [CYD color emoji assets, storage and automatic Central DST](CYD_COLOR_EMOJI.md)
 - [Device firmware and swapped Heltec UART — November 16, 2026](DEVICE_STATUS_2026-11-16.md)

@@ -23,6 +23,20 @@ static int index(lv_obj_t* object) {
   for (unsigned i = 0; page(i).name; ++i) if (page(i).object == object) return i;
   return 0;
 }
+struct ComposerDrafts {
+  String publicText = taPublicInput ? lv_textarea_get_text(taPublicInput) : "";
+  String directText = taDirectInput ? lv_textarea_get_text(taDirectInput) : "";
+  String recipient = taDirectTo ? lv_textarea_get_text(taDirectTo) : "";
+  uint8_t active = activeChatInput == taPublicInput ? 1 : activeChatInput == taDirectInput ? 2 : activeChatInput == taDirectTo ? 3 : 0;
+  bool sends = landscapeKeyboardSendsMessage;
+  void restore() const {
+    if (taPublicInput) lv_textarea_set_text(taPublicInput, publicText.c_str());
+    if (taDirectInput) lv_textarea_set_text(taDirectInput, directText.c_str());
+    if (taDirectTo) lv_textarea_set_text(taDirectTo, recipient.c_str());
+    activeChatInput = active == 1 ? taPublicInput : active == 2 ? taDirectInput : active == 3 ? taDirectTo : nullptr;
+    landscapeKeyboardSendsMessage = sends;
+  }
+};
 static bool ancestor(lv_obj_t* parent, lv_obj_t* child) {
   for (auto* at = lv_obj_get_parent(child); at; at = lv_obj_get_parent(at)) if (at == parent) return true;
   return false;
@@ -140,6 +154,7 @@ static void handle() {
   unsigned target = 0;
   const String requested = server.arg("screen");
   const String variant = server.arg("case");
+  const bool keyboardCapture = requested == "keyboard";
   const bool mapDemo = requested == "map" && (variant == "demo" || variant == "paused");
   if (mapDemo && (mapRenderWorkerRunning || mapRenderHasPendingResult() || !sdStorage.available)) {
     server.send(409, "text/plain", "Map unavailable/busy"); return;
@@ -158,11 +173,29 @@ static void handle() {
                 ",\"ui\":" + (ui ? "true" : "false") + ",\"uiChecks\":[" + uiSmokeTestReport + "]}");
     return;
   }
-  while (page(target).name && requested != page(target).name) ++target;
+  if (requested == "keyboard-tests") {
+    const bool savedReadable = readableTextMode;
+    const ComposerDrafts drafts;
+    const int savedPage = index(currentPage);
+    int savedNavigation[8]; const uint8_t savedDepth = navigationDepth;
+    for (unsigned i = 0; i < savedDepth; ++i) savedNavigation[i] = index(navigationStack[i]);
+    setReadableTextMode(server.arg("font") == "readable", false);
+    const bool passed = runKeyboardPredictionTests();
+    const String checks = keyboardPredictionTestReport;
+    setReadableTextMode(savedReadable, false);
+    drafts.restore();
+    for (unsigned i = 0; i < savedDepth; ++i) navigationStack[i] = page(savedNavigation[i]).object;
+    navigationDepth = savedDepth; showPage(page(savedPage).object, false);
+    server.send(200, "application/json", String("{\"passed\":") + (passed ? "true" : "false") +
+                ",\"maxLookupUs\":" + keyboardPredictionMaxUs + ",\"checks\":[" + checks + "]}");
+    return;
+  }
+  while (page(target).name && (keyboardCapture ? page(target).object != pagePublicChat : requested != page(target).name)) ++target;
   if (!page(target).name) { server.send(400, "text/plain", "Unknown screen"); return; }
   auto* entries = (Entry*)heap_caps_calloc(2048, sizeof(Entry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!entries) { server.send(503, "text/plain", "No inspection memory"); return; }
   const bool savedReadable = readableTextMode;
+  const ComposerDrafts drafts;
   uint8_t savedPet = activePet;
   int savedPage = index(currentPage), savedNavigation[8];
   uint8_t savedDepth = navigationDepth;
@@ -224,11 +257,22 @@ static void handle() {
       "[12:03] [me] \xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x91\xa7 \xf0\x9f\x8d\xbb\n",true);
     lv_obj_update_layout(mainScreen);
   }
+  if (keyboardCapture) {
+    auto* input = variant == "recipient" ? taDirectTo : variant == "direct" ? taDirectInput : taPublicInput;
+    const char* fixture = variant == "recipient" ? "!0123abcd" : variant == "next-word" ? "On my " :
+                          variant == "empty" ? "" : variant == "unicode" ? "\xf0\x9f\x98\x80 mee" : "mee";
+    lv_textarea_set_text(input, fixture);
+    openLandscapeKeyboard(input, variant == "recipient" ? "Direct recipient" : variant == "direct" ? "Direct message" : "Public message",
+                          variant == "recipient" ? 9 : 233, variant != "recipient");
+    lv_obj_update_layout(keyboardScreen);
+  }
   Audit audit{entries};
-  audit.root = page(target).object; audit.collect(audit.root); audit.overlaps();
-  unsigned bars = audit.count;
-  audit.root = statusBar; audit.collect(statusBar);
-  audit.root = navBar; audit.collect(navBar); audit.overlaps(bars);
+  audit.root = keyboardCapture ? keyboardScreen : page(target).object; audit.collect(audit.root); audit.overlaps();
+  if (!keyboardCapture) {
+    unsigned bars = audit.count;
+    audit.root = statusBar; audit.collect(statusBar);
+    audit.root = navBar; audit.collect(navBar); audit.overlaps(bars);
+  }
   if (requested == "home") {
     for (auto* label : {lblHomePowerDetail, lblHomePower, lblHomeNodes, lblHomeLink, lblHomeUnread}) {
       lv_point_t natural;
@@ -242,16 +286,19 @@ static void handle() {
                   "\",\"case\":\"" + jsonEscape(variant.c_str()) + "\",\"objects\":" + audit.count +
                   ",\"labels\":" + audit.labels + ",\"issueCount\":" + audit.issues + ",\"issues\":[" + audit.details + "]";
   if (mapDemo) result += String(",\"demoLoaded\":") + (demoLoaded ? "true" : "false");
+  if (keyboardCapture) result += String(",\"lookupUs\":") + keyboardPredictionLastUs + ",\"dictionaryWords\":" + PredictionDictionary::count;
   if (server.arg("capture") == "1") {
     if (!testScreenPixels) testScreenPixels = (lv_color_t*)heap_caps_malloc(SCREEN_W * SCREEN_H * sizeof(lv_color_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (testScreenPixels) {
-      testScreenCapturedMs = 0; lv_obj_invalidate(mainScreen); lv_refr_now(nullptr); testScreenCapturedMs = millis();
-      uint32_t crc = TileUpload::crcUpdate(0xffffffffU, (uint8_t*)testScreenPixels, SCREEN_W * SCREEN_H * sizeof(lv_color_t)) ^ 0xffffffffU;
-      result += ",\"frameCrc\":" + String(crc);
+      testScreenWidth = lv_disp_get_hor_res(display); testScreenHeight = lv_disp_get_ver_res(display);
+      testScreenCapturedMs = 0; lv_obj_invalidate(lv_scr_act()); lv_refr_now(nullptr); testScreenCapturedMs = millis();
+      uint32_t crc = TileUpload::crcUpdate(0xffffffffU, (uint8_t*)testScreenPixels, testScreenWidth * testScreenHeight * sizeof(lv_color_t)) ^ 0xffffffffU;
+      result += ",\"frameCrc\":" + String(crc) + ",\"frameWidth\":" + testScreenWidth + ",\"frameHeight\":" + testScreenHeight;
     }
   }
   result += "}";
   heap_caps_free(entries);
+  if (keyboardCapture) closeLandscapeKeyboard(false);
   activePet = savedPet;
   localBattery = savedBattery; batteryRuntime = savedRuntime; gpsStats = savedGps;
   radioResponseSeen = savedSeen; lastRadioResponseMs = savedResponse; nodeCount = savedNodeCount;
@@ -259,6 +306,7 @@ static void handle() {
   unreadFamily = savedFamilyUnread; unreadDirect = savedDirectUnread;
   memcpy(previewLatest, savedPreview, sizeof(previewLatest));
   setReadableTextMode(savedReadable, false);
+  drafts.restore();
   for (unsigned i = 0; i < savedDepth; ++i) navigationStack[i] = page(savedNavigation[i]).object;
   navigationDepth = savedDepth; showPage(page(savedPage).object, false);
   mapView = savedMapView; mapCenterMode = savedMapMode;
@@ -271,7 +319,7 @@ static void handle() {
 static void frame() {
   if (!requireWebAuth()) return;
   if (!testScreenPixels) { server.send(404, "text/plain", "No captured frame"); return; }
-  size_t bytes = SCREEN_W * SCREEN_H * sizeof(lv_color_t), offset = 0;
+  size_t bytes = testScreenWidth * testScreenHeight * sizeof(lv_color_t), offset = 0;
   server.setContentLength(bytes); server.send(200, "application/octet-stream", "");
   auto client = server.client();
   while (offset < bytes && client.connected()) {

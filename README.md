@@ -4,12 +4,13 @@ A touchscreen and local web interface for a Heltec Meshtastic radio, built on
 an ESP32-S3 CYD. Read messages, check radio and battery status, browse nodes,
 and use offline maps without depending on internet access.
 
-**Current firmware: v0.1.121.** Expands the [touchscreen map](docs/MAP_NAVIGATION.md) with floating controls and retains
+**Current firmware: v0.1.122.** Adds offline [word completion and next-word suggestions](docs/PREDICTIVE_TEXT.md)
+to the CYD message keyboard. Retains the [touchscreen map](docs/MAP_NAVIGATION.md) with floating controls and
 [SD corruption safeguards](docs/SD_INTEGRITY.md), verified writes and recoverable snapshots.
 Uses IO2 for receive-only GPS at boot and the Heltec link on IO21/IO14;
 see [GPS diagnostics](docs/GPS_DIAGNOSTICS.md) and the
-[v0.1.121 device check](docs/DEVICE_STATUS_V121_2026-12-03.md) for the installed build,
-storage and verification results. The CYD runs this firmware; the Heltec runs
+[earlier v0.1.121 device check](docs/DEVICE_STATUS_V121_2026-12-03.md) for the map,
+storage and wiring verification results. The CYD runs this firmware; the Heltec runs
 Meshtastic and handles the LoRa radio connection.
 
 Both interfaces use a blue theme with bundled Material Symbols Rounded icons,

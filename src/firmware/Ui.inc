@@ -7,8 +7,8 @@ static void lvFlush(lv_disp_drv_t* disp, const lv_area_t* area, lv_color_t* colo
   tft.pushColors((uint16_t*)colors, w * h, true);
   tft.endWrite();
 #ifdef FIRMWARE_RUN_TESTS
-  if (testScreenPixels && testScreenCapturedMs == 0 && area->x1 >= 0 && area->y1 >= 0 && area->x2 < SCREEN_W && area->y2 < SCREEN_H) {
-    for (uint32_t row = 0; row < h; ++row) memcpy(testScreenPixels + (area->y1 + row) * SCREEN_W + area->x1, colors + row * w, w * sizeof(lv_color_t));
+  if (testScreenPixels && testScreenCapturedMs == 0 && area->x1 >= 0 && area->y1 >= 0 && area->x2 < testScreenWidth && area->y2 < testScreenHeight) {
+    for (uint32_t row = 0; row < h; ++row) memcpy(testScreenPixels + (area->y1 + row) * testScreenWidth + area->x1, colors + row * w, w * sizeof(lv_color_t));
   }
 #endif
   lv_disp_flush_ready(disp);
@@ -543,6 +543,10 @@ static void clearUiObjectPointers() {
   lblMsgDiagDetail = nullptr;
   activeChatInput = nullptr;
   keyboard = nullptr;
+  keyboardSuggestionRow = keyboardSuggestionHint = keyboardByteCount = nullptr;
+  memset(keyboardSuggestionButtons, 0, sizeof(keyboardSuggestionButtons));
+  keyboardPredictionEnabled = keyboardPredictionUpdating = false;
+  keyboardSuggestions = {};
   mainScreen = nullptr;
   wifiLocalPageBuilt = false;
   wifiScanPageBuilt = false;
@@ -1279,6 +1283,8 @@ static void setUiLandscape(bool landscape) {
   tft.fillScreen(TFT_BLACK);
 }
 
+#include "TextPredictionUi.inc"
+
 static void closeLandscapeKeyboard(bool send) {
   if (!landscapeKeyboardOpen) return;
   if (keyboardText && activeChatInput) {
@@ -1288,6 +1294,8 @@ static void closeLandscapeKeyboard(bool send) {
     sendActiveFromScreen();
   }
   if (landscapeKeyboard) lv_keyboard_set_textarea(landscapeKeyboard, nullptr);
+  keyboardPredictionEnabled = false;
+  keyboardSuggestions = {};
   landscapeKeyboardOpen = false;
   setUiLandscape(false);
   if (mainScreen) lv_scr_load(mainScreen);
@@ -1306,15 +1314,18 @@ static void openLandscapeKeyboard(lv_obj_t* input, const char* prompt, size_t ma
   if (!input || !keyboardScreen || !keyboardPrompt || !keyboardText || !landscapeKeyboard) return;
   activeChatInput = input;
   landscapeKeyboardSendsMessage = sendsMessage;
+  keyboardPredictionEnabled = messagePredictionInput(input, sendsMessage);
+  layoutKeyboardSuggestions(keyboardPredictionEnabled);
   lv_label_set_text(keyboardPrompt, prompt ? prompt : "Text");
-  lv_textarea_set_text(keyboardText, lv_textarea_get_text(input));
   lv_textarea_set_max_length(keyboardText, maxLength);
+  lv_textarea_set_text(keyboardText, lv_textarea_get_text(input));
   lv_keyboard_set_textarea(landscapeKeyboard, keyboardText);
   landscapeKeyboardOpen = true;
   lv_obj_clear_state(input, LV_STATE_FOCUSED);
   setUiLandscape(true);
   lv_scr_load(keyboardScreen);
   lv_obj_add_state(keyboardText, LV_STATE_FOCUSED);
+  refreshKeyboardSuggestions();
 }
 
 static void inputEvent(lv_event_t* e) {
@@ -1471,6 +1482,10 @@ static void buildLandscapeKeyboardScreen() {
   lv_textarea_set_max_length(keyboardText, 233);
   lv_obj_add_event_cb(keyboardText, landscapeKeyboardEvent, LV_EVENT_READY, nullptr);
   lv_obj_add_event_cb(keyboardText, landscapeKeyboardEvent, LV_EVENT_CANCEL, nullptr);
+  lv_obj_add_event_cb(keyboardText, [](lv_event_t*) { refreshKeyboardSuggestions(); }, LV_EVENT_VALUE_CHANGED, nullptr);
+  lv_obj_add_event_cb(keyboardText, [](lv_event_t*) { refreshKeyboardSuggestions(); }, LV_EVENT_CLICKED, nullptr);
+
+  buildKeyboardSuggestions();
 
   landscapeKeyboard = lv_keyboard_create(keyboardScreen);
   lv_obj_set_size(landscapeKeyboard, SCREEN_H, 156);
@@ -1482,6 +1497,7 @@ static void buildLandscapeKeyboardScreen() {
   lv_obj_set_style_border_width(landscapeKeyboard, 1, LV_PART_ITEMS);
   lv_obj_add_event_cb(landscapeKeyboard, landscapeKeyboardEvent, LV_EVENT_READY, nullptr);
   lv_obj_add_event_cb(landscapeKeyboard, landscapeKeyboardEvent, LV_EVENT_CANCEL, nullptr);
+  lv_obj_add_event_cb(landscapeKeyboard, [](lv_event_t*) { refreshKeyboardSuggestions(); }, LV_EVENT_VALUE_CHANGED, nullptr);
 }
 
 #include "Games.inc"
